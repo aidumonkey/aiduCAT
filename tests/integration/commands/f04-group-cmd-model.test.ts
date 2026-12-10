@@ -1,5 +1,5 @@
-import { realpath } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, realpath, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NormalizedMessage } from '@larksuite/channel';
 import { ActiveRuns } from '../../../src/bot/active-runs.js';
@@ -35,7 +35,7 @@ interface Opts {
   card?: boolean;
 }
 
-async function harness() {
+async function harness(agentKind: ProfileConfig['agentKind'] = 'claude') {
   const tmp = await createTmpProfile('f04-gcm-cmd-');
   const channel = createFakeChannel();
   const sessions = new SessionStore(join(tmp.profile, 'sessions.json'));
@@ -43,7 +43,7 @@ async function harness() {
   const agent = createFakeAgent();
   const ws = await realpath(tmp.workspace);
   const profileConfig: ProfileConfig = createDefaultProfileConfig({
-    agentKind: 'claude',
+    agentKind,
     accounts: { app: { id: 'app-id', secret: 'secret', tenant: 'feishu' } },
     access: { admins: ['ou-admin'], allowedChats: ['oc-g1', 'oc-g2'], allowedUsers: ['ou-user'] },
     preferences: { model: 'default-m', effort: 'high' },
@@ -154,6 +154,34 @@ describe('f04 B: /model per chat', () => {
 
     await h.run('/model reset');
     expect(lastText(h.channel)).toContain('本来就跟随默认');
+  });
+
+  it('Pi ignores stale effort submissions, retains model selection, and reports native compaction', async () => {
+    const h = await harness('pi');
+    await h.click('model', 'submit', { formValue: { effort: 'low' } });
+    expect(lastText(h.channel)).toContain('请选择 Pi 模型');
+    expect((await h.disk()).chatModels).toBeUndefined();
+
+    await h.run('/model next-m');
+    expect((await h.disk()).chatModels?.['oc-g1']?.model).toBe('next-m');
+    await h.run('/new');
+    expect(lastText(h.channel)).toContain('next-m');
+    expect(lastText(h.channel)).not.toMatch(/effort|推理强度/i);
+
+    const dir = join(dirname(h.controls.configPath), 'profiles', h.controls.profile, 'pi-agent');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'models.json'), JSON.stringify({
+      providers: { '10router': { models: [{ id: 'next-m', contextWindow: 1_000_000 }] } },
+    }));
+    const compaction = { reserveTokens: 10_000, modelOverrides: { '10router/next-m': { reserveTokens: 300_000 } } };
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ compaction }));
+    await h.run('/status');
+    expect(lastText(h.channel)).toContain('next-m');
+    expect(lastText(h.channel)).toContain('🗜️ 70%');
+    expect(lastText(h.channel)).not.toMatch(/effort|high/i);
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ compaction: { ...compaction, enabled: false } }));
+    await h.run('/status');
+    expect(lastText(h.channel)).not.toContain('🗜️');
   });
 
   it('/remove group drops that group’s model; load/save keeps every valid entry', async () => {

@@ -60,7 +60,7 @@ describe('registry and runtime lock integration', () => {
     });
   });
 
-  it('uses active profile/app locks instead of PID liveness when pruning writes', async () => {
+  it.each(['claude', 'pi'] as const)('preserves a live %s entry with matching profile/app locks', async (agentKind) => {
     const root = await makeRoot();
     const registryFile = join(root, 'registry', 'processes.json');
     const lockedEntry = entry({
@@ -68,12 +68,13 @@ describe('registry and runtime lock integration', () => {
       pid: process.pid,
       profileName: 'claude',
       appId: 'cli_existing',
-      agentKind: 'claude',
+      agentKind,
     });
     await writeJson(registryFile, { entries: [lockedEntry] });
 
     const lockedPaths = resolveAppPaths({ rootDir: root, profile: 'claude' });
-    await withProfileAndAppLocks(lockedPaths, 'cli_existing', 'claude', async () => {
+    await withProfileAndAppLocks(lockedPaths, 'cli_existing', agentKind, async () => {
+      expect(readAndPrune(registryFile)).toEqual([lockedEntry]);
       const registered = await register({
         appId: 'cli_new',
         tenant: 'feishu',

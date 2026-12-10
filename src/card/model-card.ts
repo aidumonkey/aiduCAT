@@ -158,9 +158,8 @@ export function modelCard(opts: ModelCardOpts): object {
           modelSelect,
         ],
       },
-      // f0.5++ (dsh): the model comes from the DSH profile's own config, so the
-      // Effort column is meaningless there — spread becomes a no-op column.
-      ...(opts.agentKind === 'dsh'
+      // DSH and Pi manage thinking in the native runtime.
+      ...(opts.agentKind === 'dsh' || opts.agentKind === 'pi'
         ? []
         : [
             {
@@ -191,7 +190,7 @@ export function modelCard(opts: ModelCardOpts): object {
             : (opts.providers.find((p) => p.id === opts.currentProvider)?.label ?? opts.currentProvider)
         }`
       : '',
-    ` · effort: ${opts.currentEffort ? effortLabel(opts.currentEffort) : '默认'}`,
+    opts.agentKind === 'pi' ? '' : ` · effort: ${opts.currentEffort ? effortLabel(opts.currentEffort) : '默认'}`,
   ].join('');
 
   return {
@@ -287,6 +286,7 @@ export function modelSavedCard(
       ? defaultProviderName?.trim() || '默认'
       : provider;
   const providerBit = ` · provider \`${named}\``;
+  const effortBit = agentKind === 'pi' ? '' : ` · effort \`${effortLabel(effort)}\``;
   return {
     schema: '2.0',
     config: {},
@@ -295,7 +295,7 @@ export function modelSavedCard(
         {
           tag: 'markdown',
           content:
-            `✅ 已保存${scope === 'chat' ? '（只改本群）' : ''}：模型 \`${model}\`${providerBit} · effort \`${effortLabel(effort)}\`${note}\n\n_下一轮对话生效; 已在跑的任务不受影响_`,
+            `✅ 已保存${scope === 'chat' ? '（只改本群）' : ''}：模型 \`${model}\`${providerBit}${effortBit}${note}\n\n_下一轮对话生效; 已在跑的任务不受影响_`,
         },
       ],
     },

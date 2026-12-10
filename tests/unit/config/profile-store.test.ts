@@ -6,7 +6,7 @@ import {
   createDefaultProfileConfig,
   type RootConfig,
 } from '../../../src/config/profile-schema';
-import { createRootConfig, loadRootConfig, saveRootConfig } from '../../../src/config/profile-store';
+import { agentKindFromString, createRootConfig, loadRootConfig, saveRootConfig } from '../../../src/config/profile-store';
 
 const roots: string[] = [];
 
@@ -27,6 +27,21 @@ async function tmpRoot(): Promise<string> {
 }
 
 describe('profile store canonical serialization', () => {
+  it('preserves a pinned Pi executable across a save and reload', async () => {
+    const path = join(await tmpRoot(), 'config.json');
+    const pi = { binaryPath: '/opt/test tools/pi' };
+    const profile = createDefaultProfileConfig({ agentKind: 'pi', accounts: { app }, pi });
+    await saveRootConfig(createRootConfig('bot', profile), path);
+    const saved = await loadRootConfig(path);
+    expect(saved?.profiles.bot).toMatchObject({ agentKind: 'pi', pi });
+  });
+
+  it('accepts an explicit Pi agent while rejecting unknown CLI agents', () => {
+    expect(agentKindFromString('pi')).toBe('pi');
+    expect(agentKindFromString(undefined)).toBeUndefined();
+    expect(() => agentKindFromString('unknown')).toThrow('unsupported agent');
+  });
+
   it('saves stored root and profile config without unknown root fields or runtime-only profile fields', async () => {
     const root = await tmpRoot();
     const configPath = join(root, 'config.json');

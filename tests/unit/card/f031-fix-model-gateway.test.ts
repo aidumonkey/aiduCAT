@@ -31,6 +31,14 @@ describe('f031-fix-#2 /model marks non-Claude models as 经网关翻译', () => 
     expect(json).not.toContain('经网关翻译');
   });
 
+  it('Pi model selection and confirmation omit effort inherited from a previous agent', () => {
+    const form = JSON.stringify(modelCard({ combos, agentKind: 'pi', currentModel: 'Gemini-3.8-Flash', currentEffort: 'max' }));
+    expect(form).toContain('"value":"Gemini-3.8-Flash"');
+    const saved = JSON.stringify(modelSavedCard('Gemini-3.8-Flash', 'max', 'default', '10router', 'pi'));
+    expect(saved).toContain('Gemini-3.8-Flash');
+    for (const card of [form, saved]) expect(card).not.toMatch(/effort|推理强度|max/i);
+  });
+
   it('f031-fix-#2 saved card notes the translation for a non-Claude model', () => {
     expect(JSON.stringify(modelSavedCard('Gemini-3.8-Flash', 'max', 'default', '10router', 'claude'))).toContain('经网关翻译');
     expect(JSON.stringify(modelSavedCard('Claude-Opus-4.6', 'max', 'default', '10router', 'claude'))).not.toContain('经网关翻译');

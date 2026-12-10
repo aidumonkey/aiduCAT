@@ -5,6 +5,7 @@ import { SHARED_LOCK_RETRIES, SHARED_LOCK_STALE_MS, SHARED_LOCK_UPDATE_MS } from
 import { writeFileAtomic } from '../platform/atomic-write';
 import { resolveAppPaths } from './app-paths';
 import {
+  isAgentKind,
   normalizeProfileConfig,
   storedFeatures,
   type ProfileFeatures,
@@ -66,7 +67,7 @@ type StoredProfileConfig = Pick<
   | 'larkCli'
 > &
   // f0.2: optional extension block survives save cycles.
-  Partial<Pick<ProfileConfig, 'modelProviders' | 'defaultProviderName' | 'agentEnv' | 'hermes' | 'dsh' | 'opencode'>> & {
+  Partial<Pick<ProfileConfig, 'modelProviders' | 'defaultProviderName' | 'agentEnv' | 'hermes' | 'dsh' | 'opencode' | 'pi'>> & {
     /** f03p-slim-#1: only the switched-off modules are written. */
     features?: Partial<ProfileFeatures>;
     /** Supervisor auto-start flag; only written when the user turned it off. */
@@ -109,6 +110,7 @@ function serializeProfileConfig(profile: ProfileConfig): StoredProfileConfig {
     ...(profile.hermes ? { hermes: profile.hermes } : {}),
     ...(profile.dsh ? { dsh: profile.dsh } : {}),
     ...(profile.opencode ? { opencode: profile.opencode } : {}),
+    ...(profile.pi ? { pi: profile.pi } : {}),
     attachments: profile.attachments,
     comments: {},
     meeting: profile.meeting,
@@ -342,7 +344,7 @@ async function pathExists(path: string): Promise<boolean> {
 }
 
 export function agentKindFromString(value: string | undefined): AgentKind | undefined {
-  if (value === 'claude' || value === 'codex' || value === 'hermes' || value === 'dsh' || value === 'opencode' || value === 'openchamber') return value;
+  if (isAgentKind(value)) return value;
   if (value === undefined) return undefined;
   throw new Error(`unsupported agent: ${value}`);
 }

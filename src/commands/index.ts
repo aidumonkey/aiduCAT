@@ -3,7 +3,7 @@ import { GATEWAY_TRANSLATED, isClaudeModelId } from '../agent/claude/model-id';
 import { claudeCliWindow, compactPct, resolveModelWindow } from '../bot/context-window';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import type { LarkChannel, NormalizedMessage } from '@larksuite/channel';
 import { capabilityFor } from '../agent/capability';
 import { syncModelRoutingFromDesktop } from '../agent/dsh/profile-sync';
@@ -557,7 +557,7 @@ async function handleNew(args: string, ctx: CommandContext): Promise<void> {
           resolveModelArg(agentKind, modelPref) ?? modelPref,
         )}`
       : '模型 跟随默认',
-    effortPref ? `effort ${effortPref}` : 'effort 默认',
+    ...(agentKind === 'pi' ? [] : [effortPref ? `effort ${effortPref}` : 'effort 默认']),
     ...(inGroup(ctx) ? [chatModelSourceLabel(eff.source, true)] : []),
   ].join(' · ');
   await reply(
@@ -1088,12 +1088,31 @@ async function larkCliStatus(ctx: CommandContext): Promise<'app' | 'user-ready' 
   return 'app';
 }
 
+/** Use the same on-disk model and compaction settings as the profile's Pi runtime. */
+async function piStatusWindow(profileDir: string, model?: string): Promise<{ ctxTotal?: number; compactPct?: number }> {
+  if (!model) return {};
+  const read = (file: string) => readFile(join(profileDir, 'pi-agent', file), 'utf8')
+    .then((raw) => JSON.parse(raw)).catch(() => undefined);
+  const [catalog, settings] = await Promise.all([read('models.json'), read('settings.json')]);
+  const models = catalog?.providers?.['10router']?.models;
+  if (!Array.isArray(models)) return {};
+  const ctxTotal = models.find((m) => m?.id === model)?.contextWindow;
+  if (!Number.isSafeInteger(ctxTotal) || ctxTotal <= 0) return {};
+  const compaction = settings?.compaction;
+  const reserve = compaction?.modelOverrides?.[`10router/${model}`]?.reserveTokens ?? compaction?.reserveTokens;
+  if (compaction?.enabled === false || !Number.isSafeInteger(reserve) || reserve < 0 || reserve >= ctxTotal) {
+    return { ctxTotal };
+  }
+  return { ctxTotal, compactPct: Math.round((1 - reserve / ctxTotal) * 100) };
+}
+
 async function handleStatus(_args: string, ctx: CommandContext): Promise<void> {
   const cwd = effectiveWorkspaceCwd(ctx);
   const isAdmin = canRunAdminCommand(ctx.controls.profileConfig, ctx.controls, ctx.msg.senderId).ok;
   const sess = ctx.sessions.getRaw(ctx.scope);
   const isCodex = ctx.controls.profileConfig.agentKind === 'codex';
   const isHermes = ctx.controls.profileConfig.agentKind === 'hermes';
+  const isPi = ctx.controls.profileConfig.agentKind === 'pi';
   const isOpenchamber = ctx.controls.profileConfig.agentKind === 'openchamber';
   const displayCwd = isOpenchamber && sess?.cwd ? sess.cwd : cwd;
   const catalogEntry =
@@ -1127,7 +1146,7 @@ async function handleStatus(_args: string, ctx: CommandContext): Promise<void> {
     // f031-func-#2: 🚩 from the Claude transcript's first line; falls back
     // to the stored stats start when there is no transcript.
     sessionStartedAt:
-      isCodex || isHermes ? undefined : await transcriptStartedAt(sess?.sessionId, sess?.cwd),
+      isCodex || isHermes || isPi ? undefined : await transcriptStartedAt(sess?.sessionId, sess?.cwd),
     modelLine: await (async () => {
       // f031-#8: context = latest main-line call's input + cache_read +
       // cache_creation (SessionStore.recordUsage). Window + 🗜️ come from the
@@ -1140,6 +1159,15 @@ async function handleStatus(_args: string, ctx: CommandContext): Promise<void> {
       const chatProfile = profileForChat(ctx.controls.profileConfig, chatModelKey(ctx));
       const prefs = chatProfile.preferences;
       const source = effectiveModelPrefs(ctx.controls.profileConfig, chatModelKey(ctx)).source;
+      if (isPi) {
+        const model = prefs.model || st?.model;
+        return {
+          model,
+          source: chatModelSourceLabel(source, inGroup(ctx)),
+          ctxUsed: st?.contextTokens,
+          ...(await piStatusWindow(commandProfilePaths(ctx).profileDir, model)),
+        };
+      }
       // aiduCAT override first (it sets the spawn env); otherwise the window
       // and compact trigger the CLI takes from its own settings.json.
       const aiduWindow = isCodex
@@ -2024,6 +2052,9 @@ async function submitModelCard(ctx: CommandContext): Promise<void> {
     combos,
     providerChoices(providers, ctx.controls.profileConfig.defaultProviderName).map((p) => p.id),
   );
+  // Cards opened before a profile switch can still submit the previous agent's effort.
+  const isPi = ctx.controls.profileConfig.agentKind === 'pi';
+  if (isPi) parsed.effort = null;
   // Map the dropdown sentinel back to the default id before persisting.
   if (parsed.provider === DEFAULT_PROVIDER_VALUE) parsed.provider = DEFAULT_PROVIDER;
   const union = unionProviderModels(providers);
@@ -2053,6 +2084,10 @@ async function submitModelCard(ctx: CommandContext): Promise<void> {
   const nextProvider = parsed.provider ?? normalizeProvider(providers, eff.provider);
 
   if (!parsed.model && !parsed.effort) {
+    if (isPi) {
+      await reply(ctx, '请选择 Pi 模型后确认。');
+      return;
+    }
     // Both selects empty — the "pick both" rule wasn't satisfied. Re-prompt.
     await reply(ctx, '⚠️ 模型和推理强度都要选好才能确认;');
     return;
