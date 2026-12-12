@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PiStreamTranslator } from '../../../src/agent/pi/jsonl';
-import { renderModelsJson, PI_API_KEY_ENV } from '../../../src/agent/pi/models-file';
+import { renderModelsJson, piDisplayName, PI_API_KEY_ENV } from '../../../src/agent/pi/models-file';
 
 describe('PiStreamTranslator', () => {
   it('maps text deltas to text events', () => {
@@ -144,6 +144,14 @@ describe('pi models.json', () => {
     expect(prov.models[0]).toMatchObject({ id: 'GLM-5.3-Flash', contextWindow: 1000000, maxTokens: 32000 });
     expect(prov.models[1].maxTokens).toBe(32000);
     expect(text).not.toContain('sk-');
+  });
+
+  it('gives every model a display name different from its id (pi <model> line 406 guard)', () => {
+    expect(piDisplayName('GLM-5.3-Flash')).toBe('GLM 5.3 Flash');
+    expect(piDisplayName('DeepSeek-V4.1-Flash-1017')).toBe('DeepSeek V4.1 Flash 1017');
+    expect(piDisplayName('gpt5')).toBe('gpt5 via 10router');
+    const models = JSON.parse(renderModelsJson({ baseUrl: 'http://x/v1', models: [{ id: 'GLM-5.3-Flash' }, { id: 'Hy4' }] })).providers['10router'].models;
+    for (const m of models) expect(m.name).not.toBe(m.id);
   });
 });
 

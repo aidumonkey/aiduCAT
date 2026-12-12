@@ -41,6 +41,22 @@ export interface PiModelsFileInput {
   models: readonly PiModelEntry[];
 }
 
+/**
+ * Display name pi shows for a model. pi ≥1.10 adds a `<model>` section to
+ * its system prompt: `You are powered by the model ${name} (provider: …)`
+ * when name === id. Some upstreams (autoclaw/zai_auto behind GLM combos,
+ * 2026-12-12) reject that exact identity line with HTTP 406
+ * model_not_supported, and a fallback combo does not fall through on 406.
+ * Giving every model a display name that differs from its id makes pi
+ * render `… model GLM 5.3 Flash (id: GLM-5.3-Flash, provider: 10router)`,
+ * which passed 4/4 where the default failed 4/4 — and keeps the model
+ * self-identification pi relies on. Applies to every model, not one name.
+ */
+export function piDisplayName(id: string): string {
+  const spaced = id.replace(/[-_/]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return spaced && spaced !== id ? spaced : `${id} via ${PI_PROVIDER_ID}`;
+}
+
 export function renderModelsJson(input: PiModelsFileInput): string {
   const providers: Record<string, unknown> = {
     [PI_PROVIDER_ID]: {
@@ -51,7 +67,7 @@ export function renderModelsJson(input: PiModelsFileInput): string {
       authHeader: true,
       models: input.models.map((m) => ({
         id: m.id,
-        name: m.id,
+        name: piDisplayName(m.id),
         ...(m.contextWindow ? { contextWindow: m.contextWindow } : {}),
         maxTokens: m.maxTokens ?? 32000,
         // vision models: pi's read tool then hands images to the model

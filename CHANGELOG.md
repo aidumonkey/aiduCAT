@@ -31,6 +31,7 @@ aiduCAT 的版本号用 `f` 前缀（f0.1、f0.2+ …），`package.json` 里是
 - **pi 能看图**：网关标为支持视觉的 combo 在 models.json 里声明 `input: ["text","image"]`，pi 的读文件工具就会把图片交给模型，而不是拒收。（`a599e89`）
 - **clarify 选完保留整张卡**（Wei 11-25）：以前在 clarify 下拉框里选完，整张卡被替换成两行回执，前面的回答和面板都不见了（Claude Code / pi 都这样）。现在 aiduCAT 记住以 clarify 结尾的终卡（落盘、重启不丢，最多 30 张、14 天），选完只把下拉框换成「✅ 已选」，其余原样保留；找不到旧卡时才退回两行回执。（`7ff366c`）
 - **Claude Code 的上下文窗口以 combo 为准**（Wei 12-04，嘟嘟 `/status` 显示 `152.9k/— (—%)`）：`/api/combos` 不带窗口，provider 和 settings.json 也没配时，分母落空。现在 Claude Code 也用后台从网关 `/v1/models` 读到的 combo 窗口（10router 按成员最小窗口汇总），`/status` 和起跑时的窗口/60% 自动压缩用同一个数；combo 自己声明的窗口仍优先。（`c58019b`）
+- **pi 1.10 的模型自述触发上游 406**（Wei 12-12，嘟嘟卡片报 `406 model_not_supported`）：pi 1.10 在系统提示里加了 `<model>` 段，模型显示名等于 id 时写成「You are powered by the model GLM-5.3-Flash (provider: 10router)」，GLM combo 的 autoclaw 上游一见这句就回 406，fallback combo 又不对 406 换线。现在 aiduCAT 给 models.json 里每个模型都写一个和 id 不同的显示名（`GLM 5.3 Flash`，没有分隔符的 id 加「via 10router」），pi 改写成「… GLM 5.3 Flash (id: GLM-5.3-Flash, provider: 10router)」，实测 4/4 通过（原写法 4/4 失败）；对所有模型生效，模型自述照样保留。
 - **pi 把消息当命令处理时不再干等**：pi 的 RPC 回复里 `disposition` 为 `handled`（被扩展命令或输入处理器吃掉、没有开新一轮）时，以前 aiduCAT 会一直等 `agent_settled`，直到 60 分钟超时才放开会话。现在等 1.5 秒确认没有新一轮，就在卡片上写明并正常收尾。（pi 1.7.0 适配检查时发现）
 
 ## f0.6 — 2026-11-19（package 0.6.0）
