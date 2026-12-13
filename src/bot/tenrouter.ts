@@ -59,6 +59,8 @@ interface CacheEntry {
 }
 
 const CACHE_TTL_MS = 5 * 60_000;
+/** /model open: longest it waits for a live combo pull before showing the cache. */
+const LIVE_WAIT_MS = 1_500;
 let cache: CacheEntry | undefined;
 
 /**
@@ -181,6 +183,22 @@ type RawCombo = {
 const MODELS_ENRICH_TIMEOUT_MS = 30_000;
 type GatewayCaps = Pick<TenRouterCombo, 'vision' | 'reasoning' | 'thinkingFormat' | 'thinkingCanDisable'>;
 const lastGateway = new Map<string, { win?: number; out?: number } & GatewayCaps>();
+/**
+ * /model now pulls /api/combos on every open (12-13), so the slow /v1/models
+ * enrichment is throttled: it runs when a combo shows up that it has never
+ * seen, or when the last one is older than the cache TTL. One at a time.
+ */
+let lastEnrichAt = 0;
+let enrichInflight: Promise<void> | undefined;
+function maybeEnrich(baseUrl: string, combos: TenRouterCombo[]): void {
+  if (enrichInflight) return;
+  const unseen = combos.some((c) => !lastGateway.has(c.name));
+  if (!unseen && Date.now() - lastEnrichAt < CACHE_TTL_MS) return;
+  lastEnrichAt = Date.now();
+  enrichInflight = enrichFromModels(baseUrl, combos).finally(() => {
+    enrichInflight = undefined;
+  });
+}
 
 function applyLastGateway(combos: TenRouterCombo[]): void {
   for (const c of combos) {
@@ -281,7 +299,7 @@ function refreshCombos(cfg: TenRouterConfig): Promise<TenRouterCombo[] | undefin
       // (/v1/models is slow) — never makes /model or a cold start wait.
       applyLastGateway(combos);
       cache = { combos, fetchedAt: Date.now() };
-      void enrichFromModels(cfg.baseUrl, combos);
+      maybeEnrich(cfg.baseUrl, combos);
       log.info('tenrouter', 'combos-fetched', { count: combos.length });
       return combos;
     } catch (err) {
@@ -310,9 +328,20 @@ function isStale(entry: CacheEntry): boolean {
  */
 export async function fetchCombos(
   cfg: TenRouterConfig,
-  opts: { waitForFresh?: boolean } = {},
+  opts: { waitForFresh?: boolean; live?: boolean } = {},
 ): Promise<ComboCatalog> {
   lastConfig = cfg;
+  // 12-13 (Wei: a combo added in 10router never showed up on /model): opening
+  // the card always asks 10router (≈50 ms), but waits at most LIVE_WAIT_MS —
+  // past that the cached list is shown and the fetch keeps landing in the cache.
+  if (opts.live && cache) {
+    const fresh = await Promise.race([
+      refreshCombos(cfg),
+      new Promise<undefined>((r) => setTimeout(() => r(undefined), LIVE_WAIT_MS).unref?.()),
+    ]);
+    if (fresh) return { combos: fresh, source: 'live' };
+    return { combos: cache.combos, source: 'cached' };
+  }
   if (cache && !isStale(cache)) return { combos: cache.combos, source: 'cached' };
   if (cache && !opts.waitForFresh) {
     void refreshCombos(cfg);
@@ -358,4 +387,6 @@ export function resetComboCacheForTests(): void {
   cache = undefined;
   inflight = undefined;
   lastConfig = undefined;
+  lastEnrichAt = 0;
+  enrichInflight = undefined;
 }

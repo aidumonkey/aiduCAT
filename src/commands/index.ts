@@ -2002,7 +2002,7 @@ async function showModelCard(ctx: CommandContext): Promise<void> {
   let source: 'live' | 'cached' | 'unavailable' = 'unavailable';
   if (currentProvider === DEFAULT_PROVIDER) {
     if (tr) {
-      const catalog = await fetchCombos(tr);
+      const catalog = await fetchCombos(tr, { live: true });
       combos = catalog.combos;
       source = catalog.source;
     }
