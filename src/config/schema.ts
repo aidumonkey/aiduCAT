@@ -100,6 +100,8 @@ export interface ChatModelPref {
   model?: string;
   provider?: string;
   effort?: string;
+  /** pi only: thinking level (off…max); see agent/pi/thinking.ts. */
+  thinking?: string;
 }
 
 export interface AppPreferences {
@@ -148,6 +150,13 @@ export interface AppPreferences {
    * "don't pass `--effort`" so the CLI/account default applies. Default: unset.
    */
   effort?: string;
+  /**
+   * pi thinking level forwarded as `--thinking` / `set_thinking_level`
+   * (off / minimal / low / medium / high / xhigh / max). Kept apart from
+   * `effort` so a Claude-era effort never leaks into pi. `undefined` = pi's
+   * own default (settings.json defaultThinkingLevel, else medium).
+   */
+  thinking?: string;
   /**
    * Whether to send a separate Lark COT process message before the final
    * answer. `brief` mirrors the lightweight tool/progress visibility from

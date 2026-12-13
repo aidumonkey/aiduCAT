@@ -12,6 +12,7 @@ import type { AgentAdapter, AgentBotIdentity, AgentEvent, AgentRun, AgentRunOpti
 import { PiRpcClient } from './rpc-client';
 import { PiStreamTranslator } from './jsonl';
 import { PI_API_KEY_ENV, PI_PROVIDER_ID } from './models-file';
+import { isPiThinkingLevel, piThinkingLabel } from './thinking';
 
 /**
  * f0.6+ (pi): the sixth agent — pi (@earendil-works/pi-coding-agent).
@@ -78,6 +79,25 @@ interface SessionProcess {
   stderrTail: string;
   /** Model ids in models.json when this child spawned (undefined = unknown). */
   catalog?: Set<string>;
+  /** Last (model, thinking) pick explained to the user, so a clamp note shows once. */
+  thinkingNoted?: string;
+}
+
+/**
+ * One line for the card's thinking stream when pi ran a different level than
+ * the owner picked (the model does not offer it), or undefined when it ran
+ * as picked. Shown once per (model, level) pick per session.
+ */
+export function piThinkingClampNote(
+  requested: string,
+  effective: string | undefined,
+  model: string | undefined,
+): string | undefined {
+  if (!effective || effective === requested) return undefined;
+  const who = model ? `模型 ${model}` : '当前模型';
+  return effective === 'off' && requested !== 'off'
+    ? `\n（${who}不支持思考，思考档位 ${piThinkingLabel(requested)} 本轮不生效）\n`
+    : `\n（${who}没有 ${piThinkingLabel(requested)} 档，本轮按 ${piThinkingLabel(effective)} 思考）\n`;
 }
 
 /** Grace before closing a turn whose prompt pi reported as handled. */
@@ -247,6 +267,25 @@ export class PiAdapter implements AgentAdapter {
               type: 'thinking',
               delta: `\n（模型 ${model} 暂不可用：${String(res.error ?? '').slice(0, 120)}，本轮沿用当前模型）\n`,
             });
+          }
+        }
+        // Thinking level: re-sent every turn (pi ignores a no-op), right after
+        // set_model because a model switch can clamp the previous level.
+        const thinking = opts.thinking;
+        if (isPiThinkingLevel(thinking)) {
+          const set = await sp.client.request({ type: 'set_thinking_level', level: thinking }, 10_000);
+          if (!set.success) {
+            log.warn('agent', 'pi-set-thinking-failed', { thinking, error: set.error });
+          } else {
+            const state = await sp.client.request({ type: 'get_state' }, 5_000).catch(() => undefined);
+            const effective = (state?.data as { thinkingLevel?: string } | undefined)?.thinkingLevel;
+            const key = `${model ?? ''}|${thinking}`;
+            const note = piThinkingClampNote(thinking, effective, model);
+            if (effective !== undefined && effective !== thinking) {
+              log.info('agent', 'pi-thinking-clamped', { model: model ?? null, requested: thinking, effective });
+            }
+            if (note && sp.thinkingNoted !== key) push({ type: 'thinking', delta: note });
+            sp.thinkingNoted = key;
           }
         }
         let sendRes = await sp.client.request(
@@ -428,6 +467,9 @@ export class PiAdapter implements AgentAdapter {
       ...(this.defaultModel || opts.model ? ['--provider', PI_PROVIDER_ID, '--model', (opts.model ?? this.defaultModel) as string] : []),
       '--session-dir', join(this.agentDir, 'sessions'),
       ...(opts.sessionId ? ['--session-id', opts.sessionId] : []),
+      // The child starts on the picked level; set_thinking_level per turn
+      // keeps it right after a /model switch on a live child.
+      ...(isPiThinkingLevel(opts.thinking) ? ['--thinking', opts.thinking] : []),
       '--name', '飞书·嘟嘟',
     ];
     const child = spawnProcess(this.binary, args, {
@@ -477,6 +519,7 @@ export class PiAdapter implements AgentAdapter {
       session: sessionKey,
       cwd,
       model: opts.model,
+      thinking: opts.thinking ?? null,
       agentDir: this.agentDir,
       baseUrl: this.baseUrl,
     });

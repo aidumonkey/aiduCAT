@@ -15,6 +15,14 @@
 
 import { GATEWAY_TRANSLATED, isClaudeModelId } from '../agent/claude/model-id';
 import { DEFAULT_PROVIDER, DEFAULT_PROVIDER_VALUE } from '../bot/model-providers';
+import {
+  PI_DEFAULT_THINKING,
+  PI_THINKING_LEVELS,
+  describePiThinking,
+  isPiThinkingLevel,
+  piThinkingLabel,
+  type PiThinkingCaps,
+} from '../agent/pi/thinking';
 
 const CLAUDE_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 const CODEX_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'ultra'] as const;
@@ -24,6 +32,12 @@ const ALL_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] as 
 /** effort shows capitalized in cards (Max/High) but travels lowercase. */
 function effortLabel(effort: string): string {
   return effort.charAt(0).toUpperCase() + effort.slice(1);
+}
+
+/** pi thinking for a card line: the pick (or pi's default) and any model clamp. */
+function piThinkingBit(thinking: string | undefined, caps: PiThinkingCaps | undefined): string {
+  if (isPiThinkingLevel(thinking)) return describePiThinking(thinking, caps);
+  return `默认 ${describePiThinking(PI_DEFAULT_THINKING, caps)}`;
 }
 
 export interface ModelCardOpts {
@@ -43,6 +57,10 @@ export interface ModelCardOpts {
   currentModel?: string;
   /** Currently stored effort, if any. */
   currentEffort?: string;
+  /** pi: currently stored thinking level, if any. */
+  currentThinking?: string;
+  /** pi: thinking capabilities per model id (from models.json), when known. */
+  thinkingCaps?: Record<string, PiThinkingCaps>;
   /** Agent runtime kind (claude or codex), used for dynamic effort hints and options. */
   agentKind?: 'claude' | 'codex' | 'hermes' | 'dsh' | 'openchamber' | 'opencode' | 'pi';
   /**
@@ -76,7 +94,11 @@ export function modelCard(opts: ModelCardOpts): object {
       ? opts.combos.map((c) => ({
           text: {
             tag: 'plain_text',
-            content: translated(c.name) ? `${c.label ?? c.name} · ${GATEWAY_TRANSLATED}` : (c.label ?? c.name),
+            content: translated(c.name)
+              ? `${c.label ?? c.name} · ${GATEWAY_TRANSLATED}`
+              : opts.agentKind === 'pi' && opts.thinkingCaps?.[c.name] && !opts.thinkingCaps[c.name]!.reasoning
+                ? `${c.label ?? c.name} · 不思考`
+                : (c.label ?? c.name),
           },
           value: c.name,
         }))
@@ -133,6 +155,18 @@ export function modelCard(opts: ModelCardOpts): object {
     })),
   };
 
+  // pi: Thinking replaces Effort — pi's own seven levels, stored apart from effort.
+  const thinkingSelect = {
+    tag: 'select_static',
+    name: 'thinking',
+    placeholder: { tag: 'plain_text', content: `默认 ${piThinkingLabel(PI_DEFAULT_THINKING)}` },
+    ...(isPiThinkingLevel(opts.currentThinking) ? { initial_option: opts.currentThinking } : {}),
+    options: PI_THINKING_LEVELS.map((level) => ({
+      text: { tag: 'plain_text', content: piThinkingLabel(level) },
+      value: level,
+    })),
+  };
+
   // 猴哥点单: Provider / Model / Effort 三个下拉一行三列（字段短，一行足够）。
   modelElements.push({
     tag: 'column_set',
@@ -158,10 +192,22 @@ export function modelCard(opts: ModelCardOpts): object {
           modelSelect,
         ],
       },
-      // DSH and Pi manage thinking in the native runtime.
-      ...(opts.agentKind === 'dsh' || opts.agentKind === 'pi'
+      // DSH manages thinking in its own runtime; pi gets its Thinking level.
+      ...(opts.agentKind === 'dsh'
         ? []
-        : [
+        : opts.agentKind === 'pi'
+          ? [
+              {
+                tag: 'column',
+                width: 'weighted',
+                weight: 1,
+                elements: [
+                  { tag: 'markdown', content: '**Thinking**' },
+                  thinkingSelect,
+                ],
+              },
+            ]
+          : [
             {
               tag: 'column',
               width: 'weighted',
@@ -190,7 +236,9 @@ export function modelCard(opts: ModelCardOpts): object {
             : (opts.providers.find((p) => p.id === opts.currentProvider)?.label ?? opts.currentProvider)
         }`
       : '',
-    opts.agentKind === 'pi' ? '' : ` · effort: ${opts.currentEffort ? effortLabel(opts.currentEffort) : '默认'}`,
+    opts.agentKind === 'pi'
+      ? ` · thinking: ${piThinkingBit(opts.currentThinking, opts.currentModel ? opts.thinkingCaps?.[opts.currentModel] : undefined)}`
+      : ` · effort: ${opts.currentEffort ? effortLabel(opts.currentEffort) : '默认'}`,
   ].join('');
 
   return {
@@ -276,6 +324,8 @@ export function modelSavedCard(
   agentKind?: 'claude' | 'codex' | 'hermes' | 'dsh' | 'openchamber' | 'opencode' | 'pi',
   /** f04-group-cmd-model: 'chat' = saved for this group only. */
   scope?: 'chat' | 'default',
+  /** pi: the saved thinking level and the model's caps (for a clamp note). */
+  pi?: { thinking?: string; caps?: PiThinkingCaps },
 ): object {
   const note =
     agentKind === 'claude' && model !== '跟随默认' && !isClaudeModelId(model)
@@ -286,7 +336,10 @@ export function modelSavedCard(
       ? defaultProviderName?.trim() || '默认'
       : provider;
   const providerBit = ` · provider \`${named}\``;
-  const effortBit = agentKind === 'pi' ? '' : ` · effort \`${effortLabel(effort)}\``;
+  const effortBit =
+    agentKind === 'pi'
+      ? ` · thinking \`${piThinkingBit(pi?.thinking, pi?.caps)}\``
+      : ` · effort \`${effortLabel(effort)}\``;
   return {
     schema: '2.0',
     config: {},
@@ -329,7 +382,7 @@ export function parseModelCardSubmit(
   formValue: Record<string, unknown>,
   combos: Array<{ name: string }>,
   validProviders?: Array<string>,
-): { provider: string | null; model: string | null; effort: string | null } {
+): { provider: string | null; model: string | null; effort: string | null; thinking: string | null } {
   const rawModel = String(formValue.combo ?? '').trim();
   const validModel =
     rawModel !== '' && rawModel !== '__none__' && combos.some((c) => c.name === rawModel)
@@ -340,5 +393,7 @@ export function parseModelCardSubmit(
   const rawProvider = String(formValue.provider ?? '').trim();
   const validProvider =
     rawProvider && (!validProviders || validProviders.includes(rawProvider)) ? rawProvider : null;
-  return { provider: validProvider, model: validModel, effort: validEffort };
+  const rawThinking = String(formValue.thinking ?? '').trim();
+  const validThinking = isPiThinkingLevel(rawThinking) ? rawThinking : null;
+  return { provider: validProvider, model: validModel, effort: validEffort, thinking: validThinking };
 }

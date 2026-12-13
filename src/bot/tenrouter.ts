@@ -32,6 +32,12 @@ export interface TenRouterCombo {
   maxOutput?: number;
   /** pi only: gateway says this combo accepts images. */
   vision?: boolean;
+  /** pi only: gateway says this combo reasons (thinking levels apply). */
+  reasoning?: boolean;
+  /** pi only: gateway's reasoning wire format (openai / deepseek …). */
+  thinkingFormat?: string;
+  /** pi only: false = thinking cannot be switched off on this combo. */
+  thinkingCanDisable?: boolean;
 }
 
 export interface TenRouterConfig {
@@ -173,7 +179,8 @@ type RawCombo = {
 // (measured 2026-11-24), hence its own budget and a last-good cache so one
 // slow refresh never drops the windows already learned.
 const MODELS_ENRICH_TIMEOUT_MS = 30_000;
-const lastGateway = new Map<string, { win?: number; out?: number; vision?: boolean }>();
+type GatewayCaps = Pick<TenRouterCombo, 'vision' | 'reasoning' | 'thinkingFormat' | 'thinkingCanDisable'>;
+const lastGateway = new Map<string, { win?: number; out?: number } & GatewayCaps>();
 
 function applyLastGateway(combos: TenRouterCombo[]): void {
   for (const c of combos) {
@@ -182,6 +189,11 @@ function applyLastGateway(combos: TenRouterCombo[]): void {
     if (g.win && !c.gatewayWindow) c.gatewayWindow = g.win;
     if (g.out && !c.maxOutput) c.maxOutput = g.out;
     if (g.vision !== undefined && c.vision === undefined) c.vision = g.vision;
+    if (g.reasoning !== undefined && c.reasoning === undefined) c.reasoning = g.reasoning;
+    if (g.thinkingFormat !== undefined && c.thinkingFormat === undefined) c.thinkingFormat = g.thinkingFormat;
+    if (g.thinkingCanDisable !== undefined && c.thinkingCanDisable === undefined) {
+      c.thinkingCanDisable = g.thinkingCanDisable;
+    }
   }
 }
 
@@ -200,7 +212,14 @@ async function enrichFromModels(baseUrl: string, combos: TenRouterCombo[]): Prom
         context_length?: unknown;
         context_window?: unknown;
         max_completion_tokens?: unknown;
-        capabilities?: { contextWindow?: unknown; maxOutput?: unknown; vision?: unknown } | null;
+        capabilities?: {
+          contextWindow?: unknown;
+          maxOutput?: unknown;
+          vision?: unknown;
+          reasoning?: unknown;
+          thinkingFormat?: unknown;
+          thinkingCanDisable?: unknown;
+        } | null;
       }>;
     };
     const byId = new Map((body.data ?? []).map((m) => [String(m.id ?? ''), m]));
@@ -216,7 +235,14 @@ async function enrichFromModels(baseUrl: string, combos: TenRouterCombo[]): Prom
       if (out) c.maxOutput = out;
       const vision = m.capabilities?.vision === true;
       c.vision = vision;
-      lastGateway.set(c.name, { win, out, vision });
+      const caps: GatewayCaps = { vision, reasoning: m.capabilities?.reasoning === true };
+      const fmt = m.capabilities?.thinkingFormat;
+      if (typeof fmt === 'string' && fmt.trim()) caps.thinkingFormat = fmt.trim();
+      if (typeof m.capabilities?.thinkingCanDisable === 'boolean') {
+        caps.thinkingCanDisable = m.capabilities.thinkingCanDisable;
+      }
+      Object.assign(c, caps);
+      lastGateway.set(c.name, { win, out, ...caps });
     }
   } catch (err) {
     log.warn('tenrouter', 'models-enrich-failed', {

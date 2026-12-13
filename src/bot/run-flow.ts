@@ -215,6 +215,10 @@ export async function startRunFlow(input: StartRunFlowInput): Promise<StartRunFl
             ? 'max'
             : input.profileConfig.preferences.effort
           : input.profileConfig.preferences.effort,
+      // pi: its own thinking level, never the Claude/Codex effort above.
+      ...(input.capability.agentId === 'pi' && input.profileConfig.preferences.thinking
+        ? { thinking: input.profileConfig.preferences.thinking }
+        : {}),
       images:
         input.capability.agentId === 'codex'
           ? policy.attachments

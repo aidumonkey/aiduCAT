@@ -34,6 +34,47 @@ export interface PiModelEntry {
   maxTokens?: number;
   /** accepts images (gateway capabilities.vision) */
   vision?: boolean;
+  /** gateway capabilities.reasoning — pi then offers thinking levels */
+  reasoning?: boolean;
+  /** gateway capabilities.thinkingFormat (openai / deepseek / zai …) */
+  thinkingFormat?: string;
+  /** gateway capabilities.thinkingCanDisable — false hides the `off` level */
+  thinkingCanDisable?: boolean;
+}
+
+/**
+ * pi `compat.thinkingFormat` values. A gateway format outside this list is
+ * left to pi's own detection rather than written as an invalid value.
+ */
+const PI_THINKING_FORMATS = new Set([
+  'openai', 'openrouter', 'deepseek', 'together', 'baseten', 'zai', 'qwen',
+  'chat-template', 'qwen-chat-template', 'string-thinking',
+]);
+
+/**
+ * Thinking fields for one model (Wei 2026-12-13 pi thinking levels).
+ * 10router reports per combo whether it reasons, in which wire format, and
+ * whether thinking can be switched off. Every reasoning combo accepted
+ * reasoning_effort minimal…max live (2026-12-13, 5 combos × 3 levels, all
+ * HTTP 200), so xhigh/max are opted in; `off` is hidden where the gateway
+ * says thinking cannot be disabled, so pi clamps it up instead of sending a
+ * request the upstream ignores.
+ */
+export function piThinkingFields(m: PiModelEntry): Record<string, unknown> {
+  if (!m.reasoning) return {};
+  const fmt = m.thinkingFormat && PI_THINKING_FORMATS.has(m.thinkingFormat) ? m.thinkingFormat : undefined;
+  return {
+    reasoning: true,
+    thinkingLevelMap: {
+      ...(m.thinkingCanDisable === false ? { off: null } : {}),
+      xhigh: 'xhigh',
+      max: 'max',
+    },
+    compat: {
+      supportsReasoningEffort: true,
+      ...(fmt ? { thinkingFormat: fmt } : {}),
+    },
+  };
 }
 
 export interface PiModelsFileInput {
@@ -73,6 +114,7 @@ export function renderModelsJson(input: PiModelsFileInput): string {
         // vision models: pi's read tool then hands images to the model
         // instead of refusing them (Wei 2026-11-25「要打开」)
         ...(m.vision ? { input: ['text', 'image'] } : {}),
+        ...piThinkingFields(m),
       })),
     },
   };

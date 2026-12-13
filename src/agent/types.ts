@@ -57,6 +57,8 @@ export interface AgentRunOptions {
   model?: string;
   /** Claude Code reasoning effort forwarded as `--effort` (low..max). */
   effort?: string;
+  /** pi thinking level (off..max), sent as `--thinking` + `set_thinking_level`. */
+  thinking?: string;
   /**
    * f0.2: per-run provider credential overrides. When set, these keys are
    * layered over the inherited process env for this run only — switching

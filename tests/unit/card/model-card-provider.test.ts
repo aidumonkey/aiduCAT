@@ -42,7 +42,7 @@ describe('/model provider dropdown (f0.2)', () => {
       [{ name: 'Gemini-3.8-Flash' }],
       ['default', '10r'],
     );
-    expect(parsed).toEqual({ provider: '10r', model: 'Gemini-3.8-Flash', effort: 'max' });
+    expect(parsed).toEqual({ provider: '10r', model: 'Gemini-3.8-Flash', effort: 'max', thinking: null });
     const bad = parseModelCardSubmit(
       { combo: 'Gemini-3.8-Flash', effort: 'max', provider: 'rogue' },
       [{ name: 'Gemini-3.8-Flash' }],

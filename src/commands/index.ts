@@ -53,6 +53,7 @@ import {
   modelSavedCard,
   parseModelCardSubmit,
 } from '../card/model-card';
+import { PI_DEFAULT_THINKING, describePiThinking, isPiThinkingLevel, type PiThinkingCaps } from '../agent/pi/thinking';
 import { forgetManagedCard, sendManagedCard, updateManagedCard } from '../card/managed';
 import { helpCard, resumeCard, statusCard, workspacesCard } from '../card/templates';
 import type { AppConfig, AppPreferences, MessageReplyMode, TenantBrand } from '../config/schema';
@@ -557,7 +558,9 @@ async function handleNew(args: string, ctx: CommandContext): Promise<void> {
           resolveModelArg(agentKind, modelPref) ?? modelPref,
         )}`
       : '模型 跟随默认',
-    ...(agentKind === 'pi' ? [] : [effortPref ? `effort ${effortPref}` : 'effort 默认']),
+    ...(agentKind === 'pi'
+      ? [piThinkingText(eff.thinking, modelPref ? (await piThinkingCaps(commandProfilePaths(ctx).profileDir))[modelPref] : undefined)]
+      : [effortPref ? `effort ${effortPref}` : 'effort 默认']),
     ...(inGroup(ctx) ? [chatModelSourceLabel(eff.source, true)] : []),
   ].join(' · ');
   await reply(
@@ -1106,6 +1109,30 @@ async function piStatusWindow(profileDir: string, model?: string): Promise<{ ctx
   return { ctxTotal, compactPct: Math.round((1 - reserve / ctxTotal) * 100) };
 }
 
+/** pi: thinking caps per model id, read from the profile's models.json. */
+async function piThinkingCaps(profileDir: string): Promise<Record<string, PiThinkingCaps>> {
+  const catalog = await readFile(join(profileDir, 'pi-agent', 'models.json'), 'utf8')
+    .then((raw) => JSON.parse(raw)).catch(() => undefined);
+  const models = catalog?.providers?.['10router']?.models;
+  const out: Record<string, PiThinkingCaps> = {};
+  if (!Array.isArray(models)) return out;
+  for (const m of models) {
+    if (!m || typeof m.id !== 'string') continue;
+    out[m.id] = {
+      reasoning: m.reasoning === true,
+      ...(m.thinkingLevelMap && typeof m.thinkingLevelMap === 'object' ? { thinkingLevelMap: m.thinkingLevelMap } : {}),
+    };
+  }
+  return out;
+}
+
+/** pi: `思考 High` / `思考 Off→Minimal` / `思考 默认 Medium` for /status and /new. */
+function piThinkingText(thinking: string | undefined, caps: PiThinkingCaps | undefined): string {
+  return isPiThinkingLevel(thinking)
+    ? `思考 ${describePiThinking(thinking, caps)}`
+    : `思考 默认 ${describePiThinking(PI_DEFAULT_THINKING, caps)}`;
+}
+
 async function handleStatus(_args: string, ctx: CommandContext): Promise<void> {
   const cwd = effectiveWorkspaceCwd(ctx);
   const isAdmin = canRunAdminCommand(ctx.controls.profileConfig, ctx.controls, ctx.msg.senderId).ok;
@@ -1161,8 +1188,10 @@ async function handleStatus(_args: string, ctx: CommandContext): Promise<void> {
       const source = effectiveModelPrefs(ctx.controls.profileConfig, chatModelKey(ctx)).source;
       if (isPi) {
         const model = prefs.model || st?.model;
+        const caps = model ? (await piThinkingCaps(commandProfilePaths(ctx).profileDir))[model] : undefined;
         return {
           model,
+          effort: piThinkingText(prefs.thinking, caps),
           source: chatModelSourceLabel(source, inGroup(ctx)),
           ctxUsed: st?.contextTokens,
           ...(await piStatusWindow(commandProfilePaths(ctx).profileDir, model)),
@@ -1782,14 +1811,17 @@ async function handleModel(args: string, ctx: CommandContext): Promise<void> {
  */
 async function saveModelChoice(
   ctx: CommandContext,
-  next: { model?: string; provider?: string; effort?: string },
+  next: { model?: string; provider?: string; effort?: string; thinking?: string },
 ): Promise<void> {
   const key = chatModelKey(ctx);
+  // pi thinking: a save that does not pick one keeps what this chat had.
+  const thinking = next.thinking ?? effectiveModelPrefs(ctx.controls.profileConfig, key).thinking;
   if (key) {
     await configOps.saveChatModelConfig(ctx.controls, key, {
       ...(next.model ? { model: next.model } : {}),
       ...(next.provider && next.provider !== DEFAULT_PROVIDER ? { provider: next.provider } : {}),
       ...(next.effort ? { effort: next.effort } : {}),
+      ...(thinking ? { thinking } : {}),
     });
     return;
   }
@@ -1797,6 +1829,7 @@ async function saveModelChoice(
     ...(ctx.controls.cfg.preferences ?? {}),
     model: next.model,
     effort: next.effort,
+    ...(thinking ? { thinking } : {}),
     provider: next.provider === DEFAULT_PROVIDER ? undefined : next.provider,
   };
   await configOps.savePreferencesConfig(
@@ -1991,10 +2024,17 @@ async function showModelCard(ctx: CommandContext): Promise<void> {
   }
 
   const providerChoicesList = providerChoices(providers, ctx.controls.profileConfig.defaultProviderName);
+  const isPiCard = ctx.controls.profileConfig.agentKind === 'pi';
   const card = modelCard({
     combos,
     currentModel,
     currentEffort,
+    ...(isPiCard
+      ? {
+          ...(eff.thinking ? { currentThinking: eff.thinking } : {}),
+          thinkingCaps: await piThinkingCaps(commandProfilePaths(ctx).profileDir),
+        }
+      : {}),
     source,
     agentKind: ctx.controls.profileConfig.agentKind,
     ...(union.length === 0 && providerChoicesList.length > 1
@@ -2083,9 +2123,10 @@ async function submitModelCard(ctx: CommandContext): Promise<void> {
   // Provider: the card's provider select when present, else keep current.
   const nextProvider = parsed.provider ?? normalizeProvider(providers, eff.provider);
 
-  if (!parsed.model && !parsed.effort) {
+  const nextThinking = isPi ? (parsed.thinking ?? eff.thinking) : undefined;
+  if (!parsed.model && !parsed.effort && !(isPi && parsed.thinking)) {
     if (isPi) {
-      await reply(ctx, '请选择 Pi 模型后确认。');
+      await reply(ctx, '请选择 Pi 模型或思考档位后确认。');
       return;
     }
     // Both selects empty — the "pick both" rule wasn't satisfied. Re-prompt.
@@ -2094,7 +2135,12 @@ async function submitModelCard(ctx: CommandContext): Promise<void> {
   }
 
   try {
-    await saveModelChoice(ctx, { model: nextModel, effort: nextEffort, provider: nextProvider });
+    await saveModelChoice(ctx, {
+      model: nextModel,
+      effort: nextEffort,
+      provider: nextProvider,
+      ...(nextThinking ? { thinking: nextThinking } : {}),
+    });
   } catch (err) {
     log.fail('command', err, { cmd: '/model submit' });
     await reply(ctx, '❌ 模型/强度保存失败,详情见日志。');
@@ -2105,11 +2151,18 @@ async function submitModelCard(ctx: CommandContext): Promise<void> {
     model: nextModel ?? 'default',
     provider: nextProvider,
     effort: nextEffort ?? 'default',
+    ...(isPi ? { thinking: nextThinking ?? 'default' } : {}),
     via: 'card',
     scope: inGroup(ctx) ? 'chat' : 'default',
   });
 
   const formMsgId = ctx.msg.messageId;
+  const piSaved = isPi
+    ? {
+        ...(nextThinking ? { thinking: nextThinking } : {}),
+        ...(nextModel ? { caps: (await piThinkingCaps(commandProfilePaths(ctx).profileDir))[nextModel] } : {}),
+      }
+    : undefined;
   void (async () => {
     await new Promise((r) => setTimeout(r, FORM_SETTLE_MS));
     await showResultCardInPlace(
@@ -2122,6 +2175,7 @@ async function submitModelCard(ctx: CommandContext): Promise<void> {
         ctx.controls.profileConfig.defaultProviderName,
         ctx.controls.profileConfig.agentKind,
         inGroup(ctx) ? 'chat' : 'default',
+        piSaved,
       ),
     );
   })();

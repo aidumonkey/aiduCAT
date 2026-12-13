@@ -36,7 +36,10 @@ describe('f031-fix-#2 /model marks non-Claude models as 经网关翻译', () => 
     expect(form).toContain('"value":"Gemini-3.8-Flash"');
     const saved = JSON.stringify(modelSavedCard('Gemini-3.8-Flash', 'max', 'default', '10router', 'pi'));
     expect(saved).toContain('Gemini-3.8-Flash');
-    for (const card of [form, saved]) expect(card).not.toMatch(/effort|推理强度|max/i);
+    // pi has its own Thinking level (stored apart): a Claude-era effort never shows.
+    for (const card of [form, saved]) expect(card).not.toMatch(/effort|推理强度/i);
+    expect(form).not.toContain('"initial_option":"max"');
+    expect(saved).toContain('thinking `默认 Medium`');
   });
 
   it('f031-fix-#2 saved card notes the translation for a non-Claude model', () => {

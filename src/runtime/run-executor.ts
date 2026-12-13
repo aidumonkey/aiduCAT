@@ -23,6 +23,8 @@ export interface SubmitRunInput {
   model?: string;
   /** claude-only reasoning effort (low..max), forwarded as --effort. */
   effort?: string;
+  /** pi-only thinking level (off..max). */
+  thinking?: string;
   images?: readonly string[];
   stopGraceMs?: number;
   /** f0.2: per-run provider env (ANTHROPIC_* / OPENAI_*), applied last by the adapter. */
@@ -133,6 +135,7 @@ export class RunExecutor {
       threadId: input.threadId,
       model: input.model,
       effort: input.effort,
+      ...(input.thinking ? { thinking: input.thinking } : {}),
       images: input.images,
       sandbox: input.policy.sandbox,
       permissionMode: input.policy.permissionMode,

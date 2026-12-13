@@ -184,6 +184,21 @@ describe('f04 B: /model per chat', () => {
     expect(lastText(h.channel)).not.toContain('🗜️');
   });
 
+  it('Pi thinking level: saved per chat apart from effort, kept across /model, shown in /status and /new', async () => {
+    const h = await harness('pi');
+    await h.click('model', 'submit', { formValue: { thinking: 'high' } });
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await h.disk()).chatModels?.['oc-g1']?.thinking).toBe('high');
+
+    await h.run('/model next-m');
+    expect((await h.disk()).chatModels?.['oc-g1']).toMatchObject({ model: 'next-m', thinking: 'high' });
+
+    await h.run('/status');
+    expect(lastText(h.channel)).toContain('思考 High');
+    await h.run('/new');
+    expect(lastText(h.channel)).toContain('思考 High');
+  });
+
   it('/remove group drops that group’s model; load/save keeps every valid entry', async () => {
     const h = await harness();
     await h.run('/model g1-m', { chatId: 'oc-g1' });

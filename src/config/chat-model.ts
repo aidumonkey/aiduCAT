@@ -20,11 +20,13 @@ export interface EffectiveModelPrefs {
   model?: string;
   provider?: string;
   effort?: string;
+  /** pi thinking level. */
+  thinking?: string;
   /** 'chat' = this group's own setting; 'default' = the profile default. */
   source: ChatModelSource;
 }
 
-const FIELDS = ['model', 'provider', 'effort'] as const;
+const FIELDS = ['model', 'provider', 'effort', 'thinking'] as const;
 
 /** Keep string→{model?,provider?,effort?} entries (string fields only); drop junk. */
 export function normalizeChatModels(input: unknown): Record<string, ChatModelPref> {
@@ -66,6 +68,7 @@ export function effectiveModelPrefs(
       ...(own.model ? { model: own.model } : {}),
       ...(own.provider ? { provider: own.provider } : {}),
       ...(own.effort ? { effort: own.effort } : {}),
+      ...(own.thinking ? { thinking: own.thinking } : {}),
       source: 'chat',
     };
   }
@@ -74,6 +77,7 @@ export function effectiveModelPrefs(
     ...(p.model ? { model: p.model } : {}),
     ...(p.provider ? { provider: p.provider } : {}),
     ...(p.effort ? { effort: p.effort } : {}),
+    ...(p.thinking ? { thinking: p.thinking } : {}),
     source: 'default',
   };
 }
@@ -90,7 +94,7 @@ export function profileForChat<T extends Pick<ProfileConfig, 'preferences'>>(
 ): T {
   const own = chatModelEntry(profile, chatId);
   if (!own) return profile;
-  const { model: _m, provider: _p, effort: _e, ...restPrefs } = profile.preferences;
+  const { model: _m, provider: _p, effort: _e, thinking: _t, ...restPrefs } = profile.preferences;
   return {
     ...profile,
     preferences: {
@@ -98,6 +102,7 @@ export function profileForChat<T extends Pick<ProfileConfig, 'preferences'>>(
       ...(own.model ? { model: own.model } : {}),
       ...(own.provider ? { provider: own.provider } : {}),
       ...(own.effort ? { effort: own.effort } : {}),
+      ...(own.thinking ? { thinking: own.thinking } : {}),
     },
   };
 }

@@ -128,6 +128,9 @@ export async function createRuntimeAgent(
         contextWindow: c.contextWindow ?? c.gatewayWindow ?? PI_DEFAULT_CONTEXT_WINDOW,
         ...(c.maxOutput ? { maxTokens: Math.min(c.maxOutput, 32000) } : {}),
         ...(c.vision ? { vision: true } : {}),
+        ...(c.reasoning ? { reasoning: true } : {}),
+        ...(c.thinkingFormat ? { thinkingFormat: c.thinkingFormat } : {}),
+        ...(c.thinkingCanDisable !== undefined ? { thinkingCanDisable: c.thinkingCanDisable } : {}),
       }));
       writePiModelsFile(agentDir, {
         baseUrl: `${baseUrl.replace(/\/+$/, '')}/v1`,
