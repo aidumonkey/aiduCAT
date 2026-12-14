@@ -6,7 +6,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { clearOpencodeSessionMessages } from '../../../src/agent/opencode/desktop';
 
 const require = createRequire(import.meta.url);
-const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
+const sqlite = (() => {
+  try {
+    return require('node:sqlite') as typeof import('node:sqlite');
+  } catch {
+    return undefined;
+  }
+})();
+const DatabaseSync = sqlite?.DatabaseSync;
+
+function openDatabase(path: string): import('node:sqlite').DatabaseSync {
+  if (!DatabaseSync) throw new Error('node:sqlite is unavailable');
+  return new DatabaseSync(path);
+}
 
 const homes: string[] = [];
 const originalHome = process.env.HOME;
@@ -18,11 +30,12 @@ afterEach(() => {
 });
 
 function makeHome(schema: 'modern' | 'legacy' | 'unknown'): string {
+  if (!DatabaseSync) throw new Error('node:sqlite is unavailable');
   const home = mkdtempSync(join(tmpdir(), 'opencode-desktop-'));
   homes.push(home);
   const data = join(home, '.local', 'share', 'opencode');
   mkdirSync(data, { recursive: true });
-  const db = new DatabaseSync(join(data, 'opencode.db'));
+  const db = openDatabase(join(data, 'opencode.db'));
   if (schema === 'modern') {
     db.exec(`
       CREATE TABLE session_v2 (id TEXT PRIMARY KEY, tokens_input INTEGER, tokens_output INTEGER, tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER, cost REAL, time_updated INTEGER);
@@ -49,11 +62,11 @@ function makeHome(schema: 'modern' | 'legacy' | 'unknown'): string {
   return join(data, 'opencode.db');
 }
 
-describe('OpenCode session clearing', () => {
+describe.skipIf(!DatabaseSync)('OpenCode session clearing', () => {
   it('clears modern schema rows and keeps the session', () => {
     const path = makeHome('modern');
     expect(clearOpencodeSessionMessages('ses_modern')).toMatchObject({ ok: true, clearedMessages: 1 });
-    const db = new DatabaseSync(path);
+    const db = openDatabase(path);
     expect(db.prepare('SELECT COUNT(*) AS n FROM session_message').get()).toEqual({ n: 0 });
     expect(db.prepare('SELECT COUNT(*) AS n FROM session_part').get()).toEqual({ n: 0 });
     expect(db.prepare('SELECT id FROM session_v2').get()).toEqual({ id: 'ses_modern' });
@@ -63,7 +76,7 @@ describe('OpenCode session clearing', () => {
   it('clears legacy schema rows and keeps the session', () => {
     const path = makeHome('legacy');
     expect(clearOpencodeSessionMessages('ses_legacy')).toMatchObject({ ok: true, clearedMessages: 1 });
-    const db = new DatabaseSync(path);
+    const db = openDatabase(path);
     expect(db.prepare('SELECT COUNT(*) AS n FROM message').get()).toEqual({ n: 0 });
     expect(db.prepare('SELECT COUNT(*) AS n FROM part').get()).toEqual({ n: 0 });
     expect(db.prepare('SELECT id FROM session').get()).toEqual({ id: 'ses_legacy' });
