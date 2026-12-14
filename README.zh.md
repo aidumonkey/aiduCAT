@@ -12,7 +12,7 @@
 >
 > 为 Claude Code / Codex CLI / Hermes Agent / DSH / OpenCode / pi 提供统一的飞书桥接：同一张卡片、同一套指令、同一套权限。
 
-[![Version](https://img.shields.io/badge/version-f0.6-blue.svg)](https://github.com/monkey2jack/aiduCAT)
+[![Version](https://img.shields.io/badge/version-f0.6%2B%2B-blue.svg)](https://github.com/monkey2jack/aiduCAT)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-20.12%2B-brightgreen.svg)](https://nodejs.org/)
 [![Claude Code](https://img.shields.io/badge/agent-Claude%20Code%20%7C%20Codex%20%7C%20Hermes%20%7C%20pi-orange.svg)](https://docs.anthropic.com/en/docs/claude-code/quickstart)
@@ -27,16 +27,16 @@
 
 ## aiduCAT 是什么？
 
-**<b style="color:#000000">ai</b><b style="color:#525252">du</b><b style="color:#1F4E79">CAT</b>·<b style="color:#000000">爱</b><b style="color:#525252">嘟</b><b style="color:#1F4E79">妙咪飞</b>**，全称 **Coding Agent Texting**（编程代理短信/消息化），是给 **Claude Code / Codex CLI / Hermes Agent / DSH(DeepSeek Harness) / OpenCode** 装上的一只飞书猫（按 profile 五选一，f0.4+ 起支持 Hermes、f0.5++ 起支持 DSH、f0.6 起支持 OpenCode） —— 把本地编程 agent 的思考、工具调用和最终答案，实时装进一张仿 [aiduPOP](https://github.com/monkey2jack/aiduPOP) 泡波样式的飞书流式卡片。
+**<b style="color:#000000">ai</b><b style="color:#525252">du</b><b style="color:#1F4E79">CAT</b>·<b style="color:#000000">爱</b><b style="color:#525252">嘟</b><b style="color:#1F4E79">妙咪飞</b>**，全称 **Coding Agent Texting**（编程代理短信/消息化），是给 **Claude Code / Codex CLI / Hermes Agent / DSH(DeepSeek Harness) / OpenCode / pi** 装上的一只飞书猫（按 profile 六选一，f0.4+ 起支持 Hermes、f0.5++ 起支持 DSH、f0.6 起支持 OpenCode、f0.6+ 起支持 pi） —— 把本地编程 agent 的思考、工具调用和最终答案，实时装进一张仿 [aiduPOP](https://github.com/monkey2jack/aiduPOP) 泡波样式的飞书流式卡片。
 
 aiduCAT 起源并致敬上游 [zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge)（npm 包 `lark-channel-bridge`），在 MIT 协议的代码基础之上，做了一套完整的**泡波化改造**：
 
 | 特性 | 说明 |
 |------|------|
-| 🎭 **七大 agent 想用哪个**（f0.4+ Hermes、f0.5++ DSH、f0.6 OpenCode、f0.6+ pi） | 每个 profile 跑 Claude Code、Codex CLI、Hermes Agent、DSH(DeepSeek Harness)、OpenCode 或 pi，同一套卡片、指令与权限；详见 "Hermes Agent"、"DSH(DeepSeek Harness)"、"OpenCode / OpenChamber 接入" 与 "pi 接入" |
+| 🎭 **六大 agent 想用哪个**（f0.4+ Hermes、f0.5++ DSH、f0.6 OpenCode、f0.6+ pi） | 每个 profile 跑 Claude Code、Codex CLI、Hermes Agent、DSH(DeepSeek Harness)、OpenCode 或 pi，同一套卡片、指令与权限；详见 "Hermes Agent"、"DSH(DeepSeek Harness)"、"OpenCode / OpenChamber 接入" 与 "pi 接入" |
 | 🫧 **单面板泡波样式** | 答案流式显示在上方；思考与全部工具调用收进一只折叠面板（aiduPOP 布局） |
 | 💭 **计数头** | 面板头：`模型 · 💭 思考段数 · 🛠️ 工具数 · ⏱️ 用时`；运行中面板正上方顶格多一行状态词（aiduCATing / Thinking / Running，后跟加载动效），结束即消失 |
-| 🏷 **工具图标** | 面板头左侧显示当前 profile 用的编程工具图标（Claude Code / Codex / Hermes Agent / DSH / OpenCode），不看模型；模型名照常写在图标后面 |
+| 🏷 **工具图标** | 面板头左侧显示当前 profile 用的编程工具图标（Claude Code / Codex / Hermes Agent / DSH / OpenCode / pi），不看模型；模型名照常写在图标后面 |
 | 🔌 **多 Provider** | /model 卡三级下拉（Provider→Model→Effort）；provider 密钥走环境变量链不入配置明文；切换下一轮即生效，无需重启；10router 系网关自动识别并只拉 curated combo |
 | 🗜️ **按窗口自动压缩** | 上下文到模型窗口的 60%（`AIDUCAT_COMPACT_PCT`）自动压缩；窗口来自 10router combo（`/api/combos` 带窗口字段时）或 provider 的 `contextWindow`，都没有时 aiduCAT 不覆盖，沿用 Claude Code 自己 `settings.json` 的 `CLAUDE_CODE_MAX_CONTEXT_TOKENS` / `CLAUDE_CODE_AUTO_COMPACT_WINDOW`（f0.3.4 起不再拉 10router 的 `/v1/models` 全量模型表） |
 | 🚦 **边框即状态** | 完成绿 / 停止黄 / 出错红 / 运行中灰 —— 一眼看清结果，无结尾注脚 |
@@ -252,7 +252,7 @@ aiduCAT 现在有五种 agent，**按 profile 五选一**：Claude Code、Codex 
 1. 装好 OpenCode 或 OpenChamber 桌面端：
 
 ```bash
-aiduCAT profile create opencode --agent opencode   # 自动探测 OpenCode / OpenChamber CLI
+aiduCAT profile create opencode --agent opencode   # 使用配置、环境变量或 PATH 中的 OpenCode CLI
 aiduCAT start --profile opencode                  # 后台服务启动
 ```
 
@@ -260,7 +260,7 @@ aiduCAT start --profile opencode                  # 后台服务启动
 - **单会话纯净重置（/clear 与 /new）**：针对 OpenCode / OpenChamber 会话机制深度定制。执行 `/clear` 或 `/new` 时，在底层直接清理当前会话的 SQLite 消息历史，使上下文 token 归零重置，**不会在 OpenChamber 桌面端侧边栏无限堆积空会话**。
 - **飞书与桌面工作区打通**：飞书会话默认自动归集至 OpenChamber 桌面端专属 `chats` 工作区，与桌面端交互自然融合、互不冲突。
 - **免费模型与 Effort 调节**：全面支持 `opencode/free-large`、`opencode/free-small` 等模型；在 `/model` 卡片中可自由调节 Reasoning Effort（high / medium / low / off）。
-- **自动路径探测**：优先匹配 `opencode.binaryPath` -> `LARK_CHANNEL_OPENCODE_BIN` -> 系统 PATH -> OpenChamber 桌面版安装路径（`resources/...`）自动寻找 CLI。
+- **CLI 路径**：优先使用 `opencode.binaryPath`，其次是 `LARK_CHANNEL_OPENCODE_BIN`，最后查找系统 PATH。OpenChamber 2.x 的 `resources/opencode-server` 是服务端运行时，不是可直接执行的 CLI，需要单独提供 OpenCode CLI 路径。
 
 ## 常用命令
 
@@ -328,11 +328,17 @@ Thinking…                                            ← 运行中面板正上
 - **空跑**（agent 什么都没产出就退出）：直接显示红色报错卡和原因，提示重发
 - **超长 / 被拒**：正文超 25KB 时，第 1 张卡显示到预算边界（在段落、代码块、表格边界切开，末尾「…（未完，见下一张卡）」），其余按顺序发「续 2/N」「续 3/N」卡片，markdown 正常渲染、每张 <30KB、内容不重复；超大代码块按行切开并重新开合代码围栏，超大表格按行切开并重复表头；只有续卡被飞书拒收时，该张起的剩余部分才改发一次纯文本。飞书拒收卡片时先用严格卡（无图片链接、正文 12KB）重试，再不行发纯文本，最后发一句「卡片发送失败」
 
-## 更新日志(f0.6)
+## 更新日志(f0.6++)
+
+### f0.6++
+
+- **兼容性维护**：pi 嘟嘟适配 1.10.0，组合模型能力迟到时会刷新模型目录并回收旧进程，会话首轮取得原生 ID 后不再保留临时进程别名；profile secret 可用于后台能力补全。
+- **Claude Code 错误收尾修复**：识别新版 CLI 的 API 错误终态，避免无凭据或上游错误被显示成正常完成。
+- **OpenCode 2.x 兼容**：按 CLI 版本选择 `--server` 或旧版 `--attach`，清空会话前检查 SQLite 结构，失败时保留会话和统计并明确提示。
 
 ### f0.6
 
-- **OpenCode 成为第五种 agent**：`aiduCAT profile create <名字> --agent opencode`，与 Claude Code / Codex / Hermes / DSH 并列五大 Agent；自动探测 OpenChamber 安装并绑定专属 chats 桌面工作区；
+- **OpenCode 成为第五种 agent**：`aiduCAT profile create <名字> --agent opencode`，与 Claude Code / Codex / Hermes / DSH 并列；配置 OpenCode CLI 后可接入 OpenChamber 桌面端的 chats 工作区；
 - **单会话 `/clear` 与防会话堆积**：保留单会话的同时重置上下文，token 计数即时清零，桌面侧边栏不新增无用空会话；
 - **`/model` 免费模型与 Effort 调节**：全面支持 free-large / free-small 等 OpenCode 原生模型，卡片即时调控思考强度。
 

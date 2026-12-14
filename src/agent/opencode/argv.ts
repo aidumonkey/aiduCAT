@@ -4,11 +4,21 @@ export function isSafeOpencodeSessionId(value: string | undefined): value is str
   return typeof value === "string" && SAFE_ID.test(value);
 }
 
+/** OpenCode 2.x renamed the remote-server flag and removed -p/-u. */
+export type OpencodeCliProtocol = "attach" | "server";
+
+export function opencodeProtocolForVersion(version: string | undefined): OpencodeCliProtocol {
+  const major = version?.match(/(?:^|\s|v)(\d+)(?:\.\d+){1,2}(?:\s|$)/)?.[1];
+  return major && Number(major) >= 2 ? "server" : "attach";
+}
+
 export interface BuildOpencodeArgsInput {
   sessionId?: string;
   model?: string;
   effort?: string;
   attach?: string;
+  server?: string;
+  protocol?: OpencodeCliProtocol;
   password?: string;
   username?: string;
   thinking?: boolean;
@@ -41,13 +51,18 @@ export function buildOpencodeArgs(input: BuildOpencodeArgsInput): string[] {
     args.push("-m", modelArg);
   }
 
-  if (input.attach) {
-    args.push("--attach", input.attach);
-    if (input.password) {
-      args.push("-p", input.password);
-    }
-    if (input.username) {
-      args.push("-u", input.username);
+  const endpoint = input.server ?? input.attach;
+  if (endpoint) {
+    if (input.protocol === "server") {
+      args.push("--server", endpoint);
+    } else {
+      args.push("--attach", endpoint);
+      if (input.password) {
+        args.push("-p", input.password);
+      }
+      if (input.username) {
+        args.push("-u", input.username);
+      }
     }
   }
 

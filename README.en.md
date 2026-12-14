@@ -12,7 +12,7 @@
 >
 > Dress your Claude Code / Codex CLI / Hermes Agent / DSH (DeepSeek Harness) / pi in a Bubble-Wave Feishu card: deep-blue veins on paper white, one cat, zero noise.
 
-[![Version](https://img.shields.io/badge/version-f0.6-blue.svg)](https://github.com/monkey2jack/aiduCAT)
+[![Version](https://img.shields.io/badge/version-f0.6%2B%2B-blue.svg)](https://github.com/monkey2jack/aiduCAT)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-20.12%2B-brightgreen.svg)](https://nodejs.org/)
 [![Claude Code](https://img.shields.io/badge/agent-Claude%20Code%20%7C%20Codex%20%7C%20Hermes%20%7C%20pi-orange.svg)](https://docs.anthropic.com/en/docs/claude-code/quickstart)
@@ -27,16 +27,16 @@
 
 ## What is aiduCAT?
 
-**aiduCAT☤爱嘟妙咪飞** — **Coding Agent Texting** — is a Feishu cat for **Claude Code / Codex CLI / Hermes Agent / DSH (DeepSeek Harness) / OpenCode** (one per profile; Hermes since f0.4+, DSH since f0.5++, OpenCode since f0.6): it streams your local coding agent's thinking, tool calls and final answer into a single Feishu card styled after [aiduPOP](https://github.com/monkey2jack/aiduPOP)'s Bubble Wave.
+**aiduCAT☤爱嘟妙咪飞** — **Coding Agent Texting** — is a Feishu cat for **Claude Code / Codex CLI / Hermes Agent / DSH (DeepSeek Harness) / OpenCode / pi** (one per profile; Hermes since f0.4+, DSH since f0.5++, OpenCode since f0.6, pi since f0.6+): it streams your local coding agent's thinking, tool calls and final answer into a single Feishu card styled after [aiduPOP](https://github.com/monkey2jack/aiduPOP)'s Bubble Wave.
 
 aiduCAT originates from and credits the upstream [zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge) (npm package `lark-channel-bridge`), an MIT-licensed project. On top of that code, aiduCAT adds a complete **Bubble Wave transformation**:
 
 | Feature | What it does |
 |------|------|
-| 🤖 **Seven agents, pick one** (Hermes f0.4+, DSH f0.5++, OpenCode f0.6, pi f0.6+) | Each profile runs Claude Code, Codex CLI, Hermes Agent, DSH (DeepSeek Harness), OpenCode or pi with the same cards, commands and allowlists; see "Hermes Agent", "DSH (DeepSeek Harness)" and "OpenCode / OpenChamber" and "pi" below |
+| 🤖 **Six agents, pick one** (Hermes f0.4+, DSH f0.5++, OpenCode f0.6, pi f0.6+) | Each profile runs Claude Code, Codex CLI, Hermes Agent, DSH (DeepSeek Harness), OpenCode or pi with the same cards, commands and allowlists; see "Hermes Agent", "DSH (DeepSeek Harness)" and "OpenCode / OpenChamber" and "pi" below |
 | 🫧 **Single Bubble-Wave panel** | The answer streams on top; thinking and every tool call fold into one collapsible panel (aiduPOP layout) |
 | 💭 **Counter header** | Panel header: `model · 💭 thinking segments · 🛠️ tools · ⏱️ elapsed`; while running a status line sits flush-left right above the panel (aiduCATing / Thinking / Running, followed by loading dots), gone on completion |
-| 🏷 **Agent icon** | The panel header shows the profile's coding agent (Claude Code / Codex / Hermes Agent / DSH / OpenCode), not the model vendor; the model id follows the icon |
+| 🏷 **Agent icon** | The panel header shows the profile's coding agent (Claude Code / Codex / Hermes Agent / DSH / OpenCode / pi), not the model vendor; the model id follows the icon |
 | 🔌 **Multi-provider** | `/model` card with Provider → Model → Effort dropdowns; provider keys resolve from env/secret refs, never plaintext; takes effect next turn without restart; 10router gateways only offer curated combos |
 | 🗜️ **Window-based auto-compact** | Compacts at 60% of the model window (`AIDUCAT_COMPACT_PCT`); the window comes from the 10router combo (when `/api/combos` carries a window field) or the provider's `contextWindow`; when neither has one aiduCAT sets nothing and Claude Code keeps `CLAUDE_CODE_MAX_CONTEXT_TOKENS` / `CLAUDE_CODE_AUTO_COMPACT_WINDOW` from its own `settings.json` (since f0.3.4 the full 10router `/v1/models` list is never pulled) |
 | 🚦 **Border = status** | done green / stopped yellow / error red / running grey — no trailing notes |
@@ -252,7 +252,7 @@ aiduCAT supports five agents, **one per profile**: Claude Code, Codex CLI, Herme
 1. Install OpenCode or OpenChamber desktop:
 
 ```bash
-aiduCAT profile create opencode --agent opencode   # auto-detects OpenCode / OpenChamber CLI
+aiduCAT profile create opencode --agent opencode   # uses configured, env, or PATH OpenCode CLI
 aiduCAT start --profile opencode                  # start background service
 ```
 
@@ -260,7 +260,7 @@ aiduCAT start --profile opencode                  # start background service
 - **Single-session context reset (/clear and /new)**: Tailored for OpenCode's session architecture. Calling `/clear` or `/new` clears message history directly from the SQLite store, resetting tokens to baseline **without cluttering the OpenChamber desktop sidebar with empty sessions**.
 - **Unified workspace**: Feishu sessions bind to OpenChamber's dedicated `chats` workspace, keeping desktop and chat contexts clean and aligned.
 - **Free models & Effort control**: Full support for `opencode/free-large`, `opencode/free-small`, and more; adjusts Reasoning Effort directly via the `/model` card (high / medium / low / off).
-- **Auto CLI discovery**: Resolves path in order: `opencode.binaryPath` -> `LARK_CHANNEL_OPENCODE_BIN` -> system PATH -> OpenChamber desktop app bundle (`resources/...`).
+- **CLI path**: Resolves `opencode.binaryPath`, then `LARK_CHANNEL_OPENCODE_BIN`, then the system PATH. OpenChamber 2.x bundles `resources/opencode-server`, which is a server runtime rather than an executable CLI, so provide an OpenCode CLI path separately.
 
 ## Commands
 
@@ -328,11 +328,17 @@ Thinking…                                            ← flush-left above the 
 - **Empty run** (the agent exits without output): a red error card with the reason, asking you to resend
 - **Too long / rejected**: an answer over 25KB fills card 1 up to the budget (cut at a paragraph, code-block or table boundary, ending in "…（未完，见下一张卡）"), then continues on ordered "续 2/N", "续 3/N" cards — rendered markdown, each <30KB, nothing repeated; an oversized code block is split between lines with the fence reopened, an oversized table between rows with the header repeated; only if Feishu rejects a continuation card does the rest from that card on go out once as plain text. if Feishu rejects the card, a strict card (no image links, 12KB answer) is retried, then plain text, then a one-line "card failed" notice
 
-## Changelog (f0.6)
+## Changelog (f0.6++)
+
+### f0.6++
+
+- **Compatibility maintenance**: Pi 1.10.0 now refreshes the catalog and recycles idle children when combo capabilities arrive late. Native session IDs replace the temporary first-run key, and profile secrets feed background capability enrichment.
+- **Claude Code error handling**: API error terminal records from the current CLI no longer appear as successful completions.
+- **OpenCode 2.x support**: the adapter selects `--server` for the current CLI and keeps `--attach` for 1.x. Session clearing checks the SQLite schema and reports failures without resetting local statistics.
 
 ### f0.6
 
-- **OpenCode as the fifth agent**: `aiduCAT profile create <name> --agent opencode`, alongside Claude Code, Codex, Hermes, and DSH; auto-detects OpenChamber desktop CLI and binds to dedicated chats workspace;
+- **OpenCode as the fifth agent**: `aiduCAT profile create <name> --agent opencode`, alongside Claude Code, Codex, Hermes, and DSH; configure an OpenCode CLI to connect with OpenChamber's dedicated chats workspace;
 - **Single-session `/clear` context reset**: clears message history while preserving the session ID without cluttering the desktop sidebar; token counts reset instantly;
 - **`/model` free models & effort control**: full support for OpenCode native free models (free-large, free-small) and reasoning effort adjustments on the card.
 

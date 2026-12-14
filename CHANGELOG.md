@@ -4,6 +4,16 @@ aiduCAT 的版本号用 `f` 前缀（f0.1、f0.2+ …），`package.json` 里是
 
 > **tag 说明**：`f0.2++` 原先误指 `6fa62f8`（package 0.2.1），**已于 2026-10-31 修正**为真实发布提交 `c7ff90d`（0.2.2）。`f0.2+`、`v0.2.1` 核实后保持 `6fa62f8`：f0.2+ 的 GitHub Release 于 2026-10-20 01:17 从 main 发布，当时 main 的头部就是 `6fa62f8`（package 0.2.1）；版本号提交 `f01fcd2` 与它只差文档和一个测试，没有代码差别。
 
+## f0.6++ — 2026-12-14（package 0.6.2）
+
+基于 f0.6+。主题：**全适配维护与最新版协议修复**，优先保障小鸡上的 pi 嘟嘟。
+
+- **pi 1.10.0 维护**：组合模型能力在后台补全后，下一轮刷新 models.json 与 settings.json，并回收空闲旧子进程，保留同一磁盘会话；首轮取得原生 session ID 后迁移临时键，避免同一会话留下重复子进程。
+- **profile secret 能力补全**：默认 provider 的解析密钥只在内存中传给 10router `/v1/models` 能力请求，不落盘、不写日志。
+- **Claude Code 2.1.346**：识别 `is_error=true`、`terminal_reason=api_error` 等失败终态，防止 API 错误显示为正常完成。
+- **OpenCode 2.5.1**：按版本使用 `--server` 或旧版 `--attach`，同时兼容新版和旧版 SQLite 会话结构；未知结构或清空失败时保留会话统计并明确提示。
+- **测试**：新增 pi 会话/目录回归、Claude 错误终态、OpenCode 协议与 SQLite 回归。完整回归结果记录在发布前门禁中。
+
 ## f0.6+ — 2026-11-23（package 0.6.1）
 
 基于 f0.6（`926f111`）。主题：**第六种 agent，pi**——aiduCAT 正式支持 pi（@earendil-works/pi-coding-agent），与 Claude Code / Codex / Hermes / DSH / OpenCode 并列。pi 是六路里协议最干净的一路：官方 `--mode rpc` 长驻子进程（stdin/stdout JSONL），插话、停止、换模型、会话状态全部是原生命令，不再依赖 stdin replay 或 patch 文件 hack。

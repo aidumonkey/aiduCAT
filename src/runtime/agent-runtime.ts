@@ -92,7 +92,7 @@ export async function createRuntimeAgent(
   if (profileConfig.agentKind === 'pi') {
     const { PiAdapter } = await import('../agent/pi/adapter');
     const { writePiModelsFile, writePiSettings, PI_PROVIDER_ID, PI_DEFAULT_CONTEXT_WINDOW } = await import('../agent/pi/models-file');
-    const { cachedCombos, resolveTenRouterConfig } = await import('../bot/tenrouter');
+    const { cachedCombos, resolveTenRouterConfig, setTenRouterEnrichmentKey } = await import('../bot/tenrouter');
     const pi = profileConfig.pi;
     const agentDir = join(appPaths.profileDir, 'pi-agent');
     // f0.6+: the pi model catalog is the curated 10router combo list (never
@@ -112,6 +112,25 @@ export async function createRuntimeAgent(
         baseUrl = undefined;
       }
     }
+    // The default provider key: env AIDU_10ROUTER_API_KEY wins; otherwise the
+    // profile's default modelProviders entry (id 'default') if one exists.
+    let apiKey = process.env.AIDU_10ROUTER_API_KEY?.trim();
+    if (!apiKey) {
+      const def = profileConfig.modelProviders?.default;
+      if (def) {
+        try {
+          const { resolveProviderKey } = await import('../bot/model-providers');
+          apiKey = await resolveProviderKey(def);
+        } catch {
+          apiKey = undefined;
+        }
+      }
+    }
+    // Keep the resolved key in memory for the background /v1/models pull.
+    // It must be set before the first catalog refresh because prewarm may have
+    // already filled the combo cache without an environment key.
+    setTenRouterEnrichmentKey(apiKey);
+
     // Never overwrite a populated models.json with an empty combo list: on a
     // cold start the combo cache may not be warmed yet, and writing an empty
     // catalog would leave the pi child with NO models at all. Keep the
@@ -140,20 +159,6 @@ export async function createRuntimeAgent(
       return combos.map((c) => c.name);
     };
     refreshCatalog();
-    // The default provider key: env AIDU_10ROUTER_API_KEY wins; otherwise the
-    // profile's default modelProviders entry (id 'default') if one exists.
-    let apiKey = process.env.AIDU_10ROUTER_API_KEY?.trim();
-    if (!apiKey) {
-      const def = profileConfig.modelProviders?.default;
-      if (def) {
-        try {
-          const { resolveProviderKey } = await import('../bot/model-providers');
-          apiKey = await resolveProviderKey(def);
-        } catch {
-          apiKey = undefined;
-        }
-      }
-    }
     const prefModel = (profileConfig as { preferences?: { model?: string } }).preferences?.model;
     return new PiAdapter({
       binary: pi?.binaryPath ?? process.env.LARK_CHANNEL_PI_BIN ?? 'pi',

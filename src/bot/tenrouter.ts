@@ -62,6 +62,25 @@ const CACHE_TTL_MS = 5 * 60_000;
 /** /model open: longest it waits for a live combo pull before showing the cache. */
 const LIVE_WAIT_MS = 1_500;
 let cache: CacheEntry | undefined;
+/**
+ * A profile provider key resolved from the encrypted secret chain. It is kept
+ * in memory only so the background /v1/models enrichment can work when the
+ * key is not exported in the bridge environment.
+ */
+let profileEnrichmentKey: string | undefined;
+
+/**
+ * Supply the resolved provider key for background capability enrichment.
+ * The value is never persisted, logged, or included in a returned object.
+ * Calling this after startup also retries enrichment for an already-warm
+ * combo cache that was prewarmed before the profile secret was resolved.
+ */
+export function setTenRouterEnrichmentKey(key: string | undefined): void {
+  profileEnrichmentKey = key?.trim() || undefined;
+  if (profileEnrichmentKey && cache && lastConfig) {
+    maybeEnrich(lastConfig.baseUrl, cache.combos);
+  }
+}
 
 /**
  * aiduCAT: one immediate retry on network failure. Right after a service
@@ -191,6 +210,7 @@ const lastGateway = new Map<string, { win?: number; out?: number } & GatewayCaps
 let lastEnrichAt = 0;
 let enrichInflight: Promise<void> | undefined;
 function maybeEnrich(baseUrl: string, combos: TenRouterCombo[]): void {
+  if (!enrichmentKey()) return;
   if (enrichInflight) return;
   const unseen = combos.some((c) => !lastGateway.has(c.name));
   if (!unseen && Date.now() - lastEnrichAt < CACHE_TTL_MS) return;
@@ -216,7 +236,7 @@ function applyLastGateway(combos: TenRouterCombo[]): void {
 }
 
 async function enrichFromModels(baseUrl: string, combos: TenRouterCombo[]): Promise<void> {
-  const key = (process.env.AIDU_10ROUTER_API_KEY ?? process.env.AIDUCAT_PI_API_KEY ?? '').trim();
+  const key = enrichmentKey();
   if (!key) return;
   try {
     const res = await fetch(`${baseUrl}/v1/models`, {
@@ -267,6 +287,14 @@ async function enrichFromModels(baseUrl: string, combos: TenRouterCombo[]): Prom
       err: err instanceof Error ? err.message : String(err),
     });
   }
+}
+
+function enrichmentKey(): string | undefined {
+  return (
+    process.env.AIDU_10ROUTER_API_KEY?.trim() ||
+    process.env.AIDUCAT_PI_API_KEY?.trim() ||
+    profileEnrichmentKey
+  );
 }
 
 function parseCombo(c: RawCombo): TenRouterCombo {

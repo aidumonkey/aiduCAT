@@ -130,14 +130,30 @@ export function clearOpencodeSessionMessages(sessionId: string): { ok: boolean; 
     if (!sqliteMod?.DatabaseSync) return { ok: false, error: 'node:sqlite unavailable' };
     const db = new sqliteMod.DatabaseSync(dbPath);
     try {
-      db.prepare('DELETE FROM session_part WHERE session_id = ?').run(sessionId);
-      const res = db.prepare('DELETE FROM session_message WHERE session_id = ?').run(sessionId) as { changes?: number };
-      db.prepare(`
-        UPDATE session_v2 
-        SET tokens_input = 0, tokens_output = 0, tokens_reasoning = 0, tokens_cache_read = 0, tokens_cache_write = 0, cost = 0, time_updated = ?
-        WHERE id = ?
-      `).run(Date.now(), sessionId);
-      return { ok: true, clearedMessages: res?.changes ?? 0 };
+      // OpenCode 2.x stores parts in session_part. Older 1.x databases use
+      // part/message instead. Support both shapes and fail closed on a
+      // half-created or unknown database so /new never claims a reset that did
+      // not happen.
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('session_part', 'session_message', 'session_v2', 'part', 'message', 'session')")
+        .all() as Array<{ name?: string }>;
+      const names = new Set(tables.map((row) => row.name));
+      if (names.has('session_part') && names.has('session_message') && names.has('session_v2')) {
+        db.prepare('DELETE FROM session_part WHERE session_id = ?').run(sessionId);
+        const res = db.prepare('DELETE FROM session_message WHERE session_id = ?').run(sessionId) as { changes?: number };
+        db.prepare(`
+          UPDATE session_v2
+          SET tokens_input = 0, tokens_output = 0, tokens_reasoning = 0, tokens_cache_read = 0, tokens_cache_write = 0, cost = 0, time_updated = ?
+          WHERE id = ?
+        `).run(Date.now(), sessionId);
+        return { ok: true, clearedMessages: res?.changes ?? 0 };
+      }
+      if (names.has('part') && names.has('message') && names.has('session')) {
+        db.prepare('DELETE FROM part WHERE session_id = ?').run(sessionId);
+        const res = db.prepare('DELETE FROM message WHERE session_id = ?').run(sessionId) as { changes?: number };
+        return { ok: true, clearedMessages: res?.changes ?? 0 };
+      }
+      return { ok: false, error: 'unsupported OpenCode database schema' };
     } finally {
       db.close();
     }

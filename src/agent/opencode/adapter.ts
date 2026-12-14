@@ -9,7 +9,7 @@ import { prefixBridgeSystemPrompt } from '../bridge-system-prompt';
 import { buildLarkChannelEnv, type LarkChannelEnvContext } from '../lark-channel-env';
 import { checkAgentAvailability, type AgentAvailability } from '../preflight';
 import type { AgentAdapter, AgentBotIdentity, AgentEvent, AgentRun, AgentRunOptions } from '../types';
-import { buildOpencodeArgs } from './argv';
+import { buildOpencodeArgs, opencodeProtocolForVersion, type OpencodeCliProtocol } from './argv';
 import { OpencodeStreamTranslator, type OpencodeFinal } from './jsonl';
 
 export interface OpencodeAdapterOptions {
@@ -35,6 +35,7 @@ export class OpencodeAdapter implements AgentAdapter {
   private readonly defaultStopGraceMs: number;
   private readonly larkChannel: LarkChannelEnvContext | undefined;
   private readonly envPassthrough: readonly string[];
+  private protocol: OpencodeCliProtocol = 'attach';
   private botIdentity: AgentBotIdentity | undefined;
 
   constructor(opts: OpencodeAdapterOptions) {
@@ -56,13 +57,15 @@ export class OpencodeAdapter implements AgentAdapter {
   }
 
   async checkAvailability(): Promise<AgentAvailability> {
-    return checkAgentAvailability({
+    const availability = await checkAgentAvailability({
       agentId: 'opencode',
       agentName: 'OpenCode',
       command: this.binary,
       binaryPath: this.binary,
       timeoutMs: 15_000,
     });
+    if (availability.ok) this.protocol = opencodeProtocolForVersion(availability.version);
+    return availability;
   }
 
   async prepareRun(): Promise<void> {
@@ -86,6 +89,7 @@ export class OpencodeAdapter implements AgentAdapter {
       overrides: {
         ...larkEnv,
         ...(this.password ? { OPENCODE_SERVER_PASSWORD: this.password } : {}),
+        ...(this.username ? { OPENCODE_SERVER_USERNAME: this.username } : {}),
         ...(process.env.AIDU_API_KEY ? { AIDU_API_KEY: process.env.AIDU_API_KEY } : {}),
         ...(opts.envOverrides ?? {}),
       },
@@ -100,7 +104,8 @@ export class OpencodeAdapter implements AgentAdapter {
       sessionId: opts.sessionId,
       model: opts.model,
       effort: opts.effort,
-      attach: this.serverUrl,
+      server: this.serverUrl,
+      protocol: this.protocol,
       password: this.password,
       username: this.username,
       thinking: true,

@@ -91,6 +91,22 @@ describe('Claude stream-json translator', () => {
     expect([...translateEvent({ type: 'result', session_id: 'sess-2' })][0]).not.toHaveProperty('threadId');
   });
 
+  it('reports Claude API errors even when the CLI says subtype=success', () => {
+    expect([
+      ...translateEvent({
+        type: 'result',
+        subtype: 'success',
+        session_id: 'sess-no-credential',
+        is_error: true,
+        terminal_reason: 'api_error',
+        api_error: 'no_credential',
+        result: 'Claude API error',
+      }),
+    ]).toEqual([
+      { type: 'error', message: 'no_credential', terminationReason: 'failed' },
+    ]);
+  });
+
   it('translates message_delta usage from partial stream events', () => {
     expect([
       ...translateEvent({

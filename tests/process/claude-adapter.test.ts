@@ -369,6 +369,24 @@ describe('ClaudeAdapter process contract', () => {
     });
   });
 
+  it('does not turn Claude 2.1.346 API errors into a normal completion', async () => {
+    const fake = await createFakeClaude({
+      lines: [{
+        type: 'result',
+        subtype: 'success',
+        session_id: 'sess-api-error',
+        is_error: true,
+        terminal_reason: 'api_error',
+        api_error: 'no_credential',
+      }],
+    });
+    cleanup.push(fake.dir);
+    const run = new ClaudeAdapter({ binary: fake.path }).run({ runId: 'api-error', prompt: 'hello', cwd: fake.dir });
+    const events = await collect(run.events);
+    expect(events).toContainEqual({ type: 'error', message: 'no_credential', terminationReason: 'failed' });
+    expect(events.some((event) => event.type === 'done')).toBe(false);
+  });
+
   it('keeps buffered answer events when the consumer is slow after CLI exit', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'claude-buffered-exit-'));
     cleanup.push(dir);

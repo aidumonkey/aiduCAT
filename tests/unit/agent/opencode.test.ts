@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOpencodeArgs, isSafeOpencodeSessionId } from '../../../src/agent/opencode/argv';
+import { buildOpencodeArgs, isSafeOpencodeSessionId, opencodeProtocolForVersion } from '../../../src/agent/opencode/argv';
 import { OpencodeStreamTranslator } from '../../../src/agent/opencode/jsonl';
 
 describe('buildOpencodeArgs', () => {
@@ -36,7 +36,7 @@ describe('buildOpencodeArgs', () => {
     expect(args).toContain('opencode/hy4-flash-free#high');
   });
 
-  it('configures attach with password and username', () => {
+  it('configures legacy attach with password and username', () => {
     const args = buildOpencodeArgs({
       attach: 'http://127.0.0.1:7737',
       password: 'secret',
@@ -48,6 +48,27 @@ describe('buildOpencodeArgs', () => {
     expect(args).toContain('secret');
     expect(args).toContain('-u');
     expect(args).toContain('opencode');
+  });
+
+  it('uses the OpenCode 2 server flag without removed auth flags', () => {
+    const args = buildOpencodeArgs({
+      server: 'http://127.0.0.1:7737',
+      protocol: 'server',
+      password: 'secret',
+      username: 'opencode',
+    });
+    expect(args).toContain('--server');
+    expect(args).toContain('http://127.0.0.1:7737');
+    expect(args).not.toContain('--attach');
+    expect(args).not.toContain('-p');
+    expect(args).not.toContain('-u');
+  });
+
+  it('selects the protocol from the CLI version', () => {
+    expect(opencodeProtocolForVersion('2.5.1')).toBe('server');
+    expect(opencodeProtocolForVersion('v2.5.1')).toBe('server');
+    expect(opencodeProtocolForVersion('1.19.6')).toBe('attach');
+    expect(opencodeProtocolForVersion(undefined)).toBe('attach');
   });
 });
 

@@ -40,6 +40,11 @@ interface ClaudeRawEvent {
     cache_creation_input_tokens?: number;
   };
   total_cost_usd?: number;
+  /** Claude Code 2.1.346 can use subtype=success while reporting an API error. */
+  is_error?: boolean;
+  terminal_reason?: string;
+  api_error?: string;
+  result?: string;
 }
 
 type RawUsage = NonNullable<ClaudeRawEvent['usage']>;
@@ -67,6 +72,12 @@ function perCallUsage(u: RawUsage, evt: ClaudeRawEvent, callFinal = false): Agen
 }
 
 const SYNTHETIC_PLACEHOLDER_RE = /^\s*No response requested\.?\s*$/i;
+
+function resultErrorMessage(evt: ClaudeRawEvent): string {
+  const detail = [evt.api_error, evt.result, evt.terminal_reason]
+    .find((value) => typeof value === 'string' && value.trim());
+  return detail?.trim() ?? 'claude run failed';
+}
 
 export function* translateEvent(raw: unknown): Generator<AgentEvent> {
   if (!raw || typeof raw !== 'object') return;
@@ -147,6 +158,14 @@ export function* translateEvent(raw: unknown): Generator<AgentEvent> {
         costUsd: evt.total_cost_usd,
         cumulative: true,
       };
+    }
+    // Claude Code 2.1.346 may emit subtype=success for a failed API call.
+    // Its result line carries is_error=true and terminal_reason=api_error,
+    // then the process exits. Treat this as terminal failure before emitting
+    // done so RunEventChannel cannot freeze a false successful card.
+    if (evt.is_error === true || evt.terminal_reason === 'api_error' || typeof evt.api_error === 'string') {
+      yield { type: 'error', message: resultErrorMessage(evt), terminationReason: 'failed' };
+      return;
     }
     yield { type: 'done', sessionId: evt.session_id, terminationReason: 'normal' };
   }

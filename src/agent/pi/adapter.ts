@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import type { Readable, Writable } from 'node:stream';
 import { join } from 'node:path';
 import { log } from '../../core/logger';
@@ -79,6 +80,8 @@ interface SessionProcess {
   stderrTail: string;
   /** Model ids in models.json when this child spawned (undefined = unknown). */
   catalog?: Set<string>;
+  /** mtime/size marker for the catalog this child loaded. */
+  catalogStamp?: string;
   /** Last (model, thinking) pick explained to the user, so a clamp note shows once. */
   thinkingNoted?: string;
 }
@@ -229,20 +232,30 @@ export class PiAdapter implements AgentAdapter {
       }
     })();
 
-    // A child loads models.json once at spawn. If the requested model is
-    // missing from an idle child's catalog but the refreshed combo list has
-    // it, recycle the child (same --session-id, so the conversation resumes).
+    // Refresh the catalog before every turn. The slow /v1/models enrichment
+    // lands after /api/combos, so a running profile must pick up the later
+    // thinking/vision/window fields without waiting for a service restart.
+    const freshCatalog = this.safeRefreshCatalog();
+    const catalogStamp = this.catalogFileStamp();
+
+    // A child loads models.json once at spawn. Recycle an idle child whenever
+    // the catalog changed, including capability enrichment for an existing
+    // model. The same --session-id keeps the conversation on disk.
     const idle = this.processes.get(sessionKey);
-    if (model && idle && !idle.exited && !idle.active && idle.catalog && !idle.catalog.has(model)) {
-      const fresh = this.safeRefreshCatalog();
-      if (fresh?.includes(model)) {
+    if (idle && !idle.exited && !idle.active && catalogStamp && idle.catalogStamp !== catalogStamp) {
+      log.info('agent', 'pi-catalog-recycle', { model: model ?? null, pid: idle.child.pid ?? null });
+      idle.exited = true;
+      this.removeProcessReferences(idle);
+      try { idle.child.kill('SIGTERM'); } catch { /* gone */ }
+    } else if (model && idle && !idle.exited && !idle.active && idle.catalog && !idle.catalog.has(model)) {
+      if (freshCatalog?.includes(model)) {
         log.info('agent', 'pi-catalog-recycle', { model, pid: idle.child.pid ?? null });
         idle.exited = true;
-        this.processes.delete(sessionKey);
+        this.removeProcessReferences(idle);
         try { idle.child.kill('SIGTERM'); } catch { /* gone */ }
       }
     }
-    const sp = this.ensureProcess(sessionKey, cwd, opts);
+    const sp = this.ensureProcess(sessionKey, cwd, opts, freshCatalog, catalogStamp);
 
     const live: LiveRun = {
       runId: opts.runId,
@@ -333,6 +346,7 @@ export class PiAdapter implements AgentAdapter {
           const state = await sp.client.request({ type: 'get_state' }, 5_000);
           const sid = (state.data as { sessionId?: string } | undefined)?.sessionId;
           if (state.success && sid) {
+            this.adoptSessionKey(sessionKey, sid, sp);
             sp.sessionId = sid;
             push({ type: 'system', sessionId: sid });
           }
@@ -435,7 +449,13 @@ export class PiAdapter implements AgentAdapter {
   }
 
   /** Get or spawn the RPC child for a session. */
-  private ensureProcess(sessionKey: string, cwd: string, opts: AgentRunOptions): SessionProcess {
+  private ensureProcess(
+    sessionKey: string,
+    cwd: string,
+    opts: AgentRunOptions,
+    catalogIds?: string[],
+    catalogStamp?: string,
+  ): SessionProcess {
     const existing = this.processes.get(sessionKey);
     if (existing && !existing.exited && existing.active === undefined) {
       return existing;
@@ -446,7 +466,6 @@ export class PiAdapter implements AgentAdapter {
       return existing;
     }
 
-    const catalogIds = this.safeRefreshCatalog();
     const larkEnv = buildLarkChannelEnv(this.larkChannel, { forAgent: true });
     const env = buildAgentEnv({
       agent: 'pi' as never,
@@ -488,6 +507,7 @@ export class PiAdapter implements AgentAdapter {
       exited: false,
       stderrTail: '',
       ...(catalogIds ? { catalog: new Set(catalogIds) } : {}),
+      ...(catalogStamp ? { catalogStamp } : {}),
     };
 
     child.stderr.on('data', (chunk: Buffer) => {
@@ -510,8 +530,9 @@ export class PiAdapter implements AgentAdapter {
         sp,
         `pi exited unexpectedly (code ${code ?? 'null'}): ${sp.stderrTail.slice(-300)}`,
       );
-      // a recycled/replaced child must not evict its successor
-      if (this.processes.get(sessionKey) === sp) this.processes.delete(sessionKey);
+      // A rekeyed/replaced child must not evict its successor. Remove every
+      // stale alias that still points at this exact process.
+      this.removeProcessReferences(sp);
     });
 
     log.info('agent', 'pi-spawn', {
@@ -536,6 +557,38 @@ export class PiAdapter implements AgentAdapter {
       });
       return undefined;
     }
+  }
+
+  private catalogFileStamp(): string | undefined {
+    try {
+      const stat = statSync(join(this.agentDir, 'models.json'));
+      return `${stat.mtimeMs}:${stat.size}`;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private removeProcessReferences(sp: SessionProcess): void {
+    for (const [key, value] of this.processes) {
+      if (value === sp) this.processes.delete(key);
+    }
+  }
+
+  private adoptSessionKey(from: string, to: string, sp: SessionProcess): void {
+    if (from === to || this.processes.get(from) !== sp) return;
+    const existing = this.processes.get(to);
+    if (existing && existing !== sp) {
+      if (existing.active) {
+        log.warn('agent', 'pi-session-key-conflict', { from, to });
+        return;
+      }
+      existing.exited = true;
+      this.removeProcessReferences(existing);
+      try { existing.child.kill('SIGTERM'); } catch { /* gone */ }
+    }
+    this.processes.delete(from);
+    this.processes.set(to, sp);
+    log.info('agent', 'pi-session-key-adopted', { from, to, pid: sp.child.pid ?? null });
   }
 
   private dispatch(sp: SessionProcess, evt: Record<string, unknown> & { type: string }): void {
@@ -583,7 +636,7 @@ export class PiAdapter implements AgentAdapter {
         } catch {
           // gone already
         }
-        this.processes.delete(key);
+        this.removeProcessReferences(sp);
       }
     }
   }

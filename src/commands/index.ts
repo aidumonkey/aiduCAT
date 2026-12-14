@@ -504,7 +504,12 @@ async function handleNew(args: string, ctx: CommandContext): Promise<void> {
 
   if ((agentKind === 'openchamber' || agentKind === 'opencode') && activeSessionId) {
     const { clearOpencodeSessionMessages } = await import('../agent/opencode/desktop');
-    clearOpencodeSessionMessages(activeSessionId);
+    const cleared = clearOpencodeSessionMessages(activeSessionId);
+    if (!cleared.ok) {
+      log.warn('command', 'opencode-clear-failed', { error: cleared.error ?? 'unknown' });
+      await reply(ctx, `❌ 无法清空 OpenCode 会话：${cleared.error ?? '未知错误'}。原会话和统计已保留。`);
+      return;
+    }
     ctx.sessions.resetStats(ctx.scope);
     ctx.sessions.setPreviousSession(
       ctx.scope,

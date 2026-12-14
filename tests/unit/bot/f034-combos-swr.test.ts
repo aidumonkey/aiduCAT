@@ -218,6 +218,24 @@ describe('f0.3.4 context window: combo → provider → CLI settings.json', () =
     expect(resolveModelWindow({ preferences: {} } as never, 'GPT-6.2-Astra')).toBe(400_000);
   });
 
+  it('resolved profile key enables enrichment after an environment-less prewarm', async () => {
+    const fetchMock = vi.fn(async (u: string, init?: RequestInit) => {
+      if (String(u).endsWith('/v1/models')) {
+        expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer profile-secret');
+        return ok({ data: [{ id: 'Profile-Combo', context_length: 123_456, capabilities: { reasoning: true } }] });
+      }
+      return ok(combosBody(['Profile-Combo']));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { fetchCombos, setTenRouterEnrichmentKey, cachedCombos } = await load();
+    await fetchCombos(TR); // the prewarm-style call has no env key, so no /v1/models request
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    setTenRouterEnrichmentKey('profile-secret');
+    await vi.waitFor(() => expect(cachedCombos()?.[0]?.gatewayWindow).toBe(123_456));
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/v1/models'))).toHaveLength(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('profile-secret');
+  });
+
   it('f034-#1 no window from aiduCAT → /status falls back to the CLI settings.json (900k / 600k)', async () => {
     const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
     const { tmpdir } = await import('node:os');
