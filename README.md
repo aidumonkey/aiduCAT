@@ -1,7 +1,7 @@
 # <b style="color:#000000">ai</b><b style="color:#525252">du</b><b style="color:#1F4E79">CAT</b>·<b style="color:#000000">爱</b><b style="color:#525252">嘟</b><b style="color:#1F4E79">妙咪飞</b> — Coding Agent Texting · 绝妙设计的迷人简洁飞书卡片
 
 <p align="center">
-  <img src="assets/aidu-human-connection-20261113.png" alt="aidu 人机连接" width="100%">
+  <img src="docs/images/aidu-human-connection-20261220.jpg" alt="aidu 人机连接" width="100%">
 </p>
 
 > **爱嘟妙咪飞：妙（喵）+ 咪（猫）+ 飞（飞书）——绝妙设计的迷人简洁飞书卡片**
@@ -20,7 +20,7 @@
 
 **中文** | **[📖 English](./README.en.md)**
 
-<!-- distribution-policy: github-source-only -->
+<!-- distribution-policy: gitee-source -->
 > **分发说明**：aiduCAT 不发 npm / PyPI 安装包，直接从本仓库源码运行（`pnpm install --frozen-lockfile`，见下方「快速开始」）。`README.zh.md` 与本文件内容相同。
 
 ---
