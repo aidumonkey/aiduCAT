@@ -1,7 +1,7 @@
 # aiduCAT☤爱嘟妙咪飞 — Coding Agent Texting · a wonderfully designed, charmingly simple Feishu card
 
 <p align="center">
-  <img src="docs/images/aidububble-banner.webp" alt="aiduCAT 爱嘟妙咪飞 · 泡波横幅（aidu 家族同款）" width="100%">
+  <img src="docs/images/aidu-human-connection-20261220.jpg" alt="aiduCAT 爱嘟妙咪飞 · 泡波横幅（aidu 家族同款）" width="100%">
 </p>
 
 > **爱嘟妙咪飞 (Aidu Miao-Mi-Fei): *miao* sounds like a cat's meow, *mi* is kitty, *fei* is Feishu — a wonderfully designed, charmingly simple Feishu card**
@@ -20,7 +20,7 @@
 
 **[📖 中文](./README.md)** | **English**
 
-<!-- distribution-policy: github-source-only -->
+<!-- distribution-policy: gitee-source -->
 > **Distribution note**: aiduCAT is not published to npm / PyPI. Run it from this repository source (`pnpm install --frozen-lockfile`, see Quick start).
 
 ---
