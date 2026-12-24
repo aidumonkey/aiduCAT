@@ -2,6 +2,8 @@
   <img src="docs/images/aidu-human-connection-20261220.jpg" alt="aiduCAT 爱嘟妙咪飞 · 泡波横幅（aidu 家族同款）" width="100%">
 </p>
 
+🌐 [中文](README.md)
+
 # aiduCAT☤爱嘟妙咪飞 — Coding Agent Texting · a wonderfully designed, charmingly simple Feishu card
 
 > **爱嘟妙咪飞 (Aidu Miao-Mi-Fei): *miao* sounds like a cat's meow, *mi* is kitty, *fei* is Feishu — a wonderfully designed, charmingly simple Feishu card**
