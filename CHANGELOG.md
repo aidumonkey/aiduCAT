@@ -4,6 +4,13 @@ aiduCAT 的版本号用 `f` 前缀（f0.1、f0.2+ …），`package.json` 里是
 
 > **tag 说明**：`f0.2++` 原先误指 `6fa62f8`（package 0.2.1），**已于 2026-10-31 修正**为真实发布提交 `c7ff90d`（0.2.2）。`f0.2+`、`v0.2.1` 核实后保持 `6fa62f8`：f0.2+ 的 GitHub Release 于 2026-10-20 01:17 从 main 发布，当时 main 的头部就是 `6fa62f8`（package 0.2.1）；版本号提交 `f01fcd2` 与它只差文档和一个测试，没有代码差别。
 
+## f0.6+++ — 2026-12-30（package 0.6.3）
+
+基于 f0.6++。主题：**pi 优雅退出与 CI/运行时依赖维护**。
+
+- **pi 优雅退出（pi-exit-hang 修复，2026-11-23 工单）**：请求 `requestExit` 后同时关闭 stdin 并发送 SIGTERM，30 秒后仍未退出则升级为 SIGKILL；terminal 结束时立即释放运行 scope，不再等待子进程退出；idle reaper 复用同一退出路径。新增 `pi-adapter-exit` 进程契约测试与 `tools/patrol-pi-exit.mjs` 巡检。
+- **CI 与运行时依赖维护（2026-12-02）**：GitHub Actions 按 SHA 固定 action，加入 Node 24 矩阵与 Ubuntu Node 20.19.0；更新 `cross-spawn` 至 7.1.0、`ws` 至 8.23.0，并收紧 Node engines；新增 WebSocket 重连与 claude-launcher 回归覆盖。
+
 ## f0.6++ — 2026-12-14（package 0.6.2）
 
 基于 f0.6+。主题：**全适配维护与最新版协议修复**，优先保障小鸡上的 pi 嘟嘟。

@@ -17,6 +17,12 @@ describe('f04 release history', () => {
   it('preserves the published release sequence and keeps 0.3.3–0.3.6 in f0.4', async () => {
     const md = await read('CHANGELOG.md');
     const headers = md.split('\n').filter((l) => l.startsWith('## '));
+    const newest = headers.indexOf('## f0.6+++ — 2026-12-30（package 0.6.3）');
+    const previous = headers.indexOf('## f0.6++ — 2026-12-14（package 0.6.2）');
+    const piRelease = headers.indexOf('## f0.6+ — 2026-11-23（package 0.6.1）');
+    expect(newest).toBeGreaterThanOrEqual(0);
+    expect(previous).toBeGreaterThan(newest);
+    expect(piRelease).toBeGreaterThan(previous);
     const start = headers.findIndex((line) => line.startsWith('## f0.6 '));
     expect(start).toBeGreaterThanOrEqual(0);
     expect(headers.slice(start, start + 8)).toEqual([

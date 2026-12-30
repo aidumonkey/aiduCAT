@@ -11,12 +11,13 @@ describe('f031-func-#5 READMEs + CHANGELOG match the code', () => {
     const changelog = await read('CHANGELOG.md');
     const heading = changelog.split('\n').find((line) => line.startsWith('## '));
     const release = heading?.match(/^## (f[\d.+]+) .+?\bpackage (\d+\.\d+\.\d+)\b/);
-    const tag = release?.[1];
-    if (!tag) throw new Error(`Expected a release tag and package version in the first heading: ${heading}`);
-    expect(release?.[2]).toBe(pkg.version);
+    if (!release) throw new Error(`Expected a release tag and package version in the first heading: ${heading}`);
+    expect(pkg.version).toBe('0.6.3');
+    expect(release[1]).toBe('f0.6+++');
+    expect(release[2]).toBe('0.6.3');
     for (const f of READMES) {
       const md = await read(f);
-      expect(md, f).toContain(`badge/version-${encodeURIComponent(tag)}-blue.svg`);
+      expect(md, f).toContain('badge/version-f0.6%2B%2B%2B-blue.svg');
       expect(md, f).not.toMatch(/badge\/version-f0\.(1|2)/);
     }
   });

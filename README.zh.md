@@ -14,7 +14,7 @@
 >
 > 为 Claude Code / Codex CLI / Hermes Agent / DSH / OpenCode / pi 提供统一的飞书桥接：同一张卡片、同一套指令、同一套权限。
 
-[![Version](https://img.shields.io/badge/version-f0.6%2B%2B-blue.svg)](https://github.com/aidumonkey/aiduCAT)
+[![Version](https://img.shields.io/badge/version-f0.6%2B%2B%2B-blue.svg)](https://github.com/aidumonkey/aiduCAT)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-20.12%2B-brightgreen.svg)](https://nodejs.org/)
 [![Claude Code](https://img.shields.io/badge/agent-Claude%20Code%20%7C%20Codex%20%7C%20Hermes%20%7C%20pi-orange.svg)](https://docs.anthropic.com/en/docs/claude-code/quickstart)
