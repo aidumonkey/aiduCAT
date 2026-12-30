@@ -7,11 +7,16 @@ const read = (f: string) => readFile(new URL(`../../../${f}`, import.meta.url), 
 const READMES = ['README.md', 'README.zh.md', 'README.en.md'];
 
 describe('f031-func-#5 READMEs + CHANGELOG match the code', () => {
-  it('f031-func-#5 all three READMEs carry the current badge (f0.5, package 0.5.0)', async () => {
-    expect(pkg.version).toBe('0.6.2');
+  it('f031-func-#5 the latest CHANGELOG entry and all README release badges agree with the package', async () => {
+    const changelog = await read('CHANGELOG.md');
+    const heading = changelog.split('\n').find((line) => line.startsWith('## '));
+    const release = heading?.match(/^## (f[\d.+]+) .+?\bpackage (\d+\.\d+\.\d+)\b/);
+    const tag = release?.[1];
+    if (!tag) throw new Error(`Expected a release tag and package version in the first heading: ${heading}`);
+    expect(release?.[2]).toBe(pkg.version);
     for (const f of READMES) {
       const md = await read(f);
-      expect(md, f).toContain('badge/version-f0.6%2B%2B-blue');
+      expect(md, f).toContain(`badge/version-${encodeURIComponent(tag)}-blue.svg`);
       expect(md, f).not.toMatch(/badge\/version-f0\.(1|2)/);
     }
   });
