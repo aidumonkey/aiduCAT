@@ -14,11 +14,11 @@
 >
 > Dress your Claude Code / Codex CLI / Hermes Agent / DSH (DeepSeek Harness) / pi in a Bubble-Wave Feishu card: deep-blue veins on paper white, one cat, zero noise.
 
-[![Version](https://img.shields.io/badge/version-f0.6%2B%2B-blue.svg)](https://gitlab.com/monkey2jack/aiduCAT)
+[![Version](https://img.shields.io/badge/version-f0.6%2B%2B-blue.svg)](https://github.com/aidumonkey/aiduCAT)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-20.12%2B-brightgreen.svg)](https://nodejs.org/)
 [![Claude Code](https://img.shields.io/badge/agent-Claude%20Code%20%7C%20Codex%20%7C%20Hermes%20%7C%20pi-orange.svg)](https://docs.anthropic.com/en/docs/claude-code/quickstart)
-[![aiduCAT](https://img.shields.io/badge/aiduCAT-Claude--code_Agent_Texting-1f4e79.svg)](https://gitlab.com/monkey2jack/aiduCAT)
+[![aiduCAT](https://img.shields.io/badge/aiduCAT-Claude--code_Agent_Texting-1f4e79.svg)](https://github.com/aidumonkey/aiduCAT)
 
 **[📖 中文](./README.md)** | **English**
 
@@ -29,7 +29,7 @@
 
 ## What is aiduCAT?
 
-**aiduCAT☤爱嘟妙咪飞** — **Coding Agent Texting** — is a Feishu cat for **Claude Code / Codex CLI / Hermes Agent / DSH (DeepSeek Harness) / OpenCode / pi** (one per profile; Hermes since f0.4+, DSH since f0.5++, OpenCode since f0.6, pi since f0.6+): it streams your local coding agent's thinking, tool calls and final answer into a single Feishu card styled after [aiduPOP](https://gitlab.com/monkey2jack/aiduPOP)'s Bubble Wave.
+**aiduCAT☤爱嘟妙咪飞** — **Coding Agent Texting** — is a Feishu cat for **Claude Code / Codex CLI / Hermes Agent / DSH (DeepSeek Harness) / OpenCode / pi** (one per profile; Hermes since f0.4+, DSH since f0.5++, OpenCode since f0.6, pi since f0.6+): it streams your local coding agent's thinking, tool calls and final answer into a single Feishu card styled after [aiduPOP](https://github.com/aidumonkey/aiduPOP)'s Bubble Wave.
 
 aiduCAT originates from and credits the upstream [zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge) (npm package `lark-channel-bridge`), an MIT-licensed project. On top of that code, aiduCAT adds a complete **Bubble Wave transformation**:
 
@@ -51,7 +51,7 @@ aiduCAT originates from and credits the upstream [zarazhangrui/lark-coding-agent
 Prerequisites: Node.js >= 20.12.0, and a working [Claude Code](https://docs.anthropic.com/en/docs/claude-code/quickstart) (or [Codex CLI](https://developers.openai.com/codex/cli), or [Hermes Agent](https://github.com/NousResearch/hermes-agent) — see "Hermes Agent" and "DSH (DeepSeek Harness)" below) whose model gateway is already configured in its env or `~/.claude/settings.json` (e.g. `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_KEY`).
 
 ```bash
-git clone https://gitlab.com/monkey2jack/aiduCAT.git
+git clone https://github.com/aidumonkey/aiduCAT.git
 cd aiduCAT
 corepack enable                    # enables pnpm (or npm i -g pnpm@10; or use npx --yes pnpm@10 instead of pnpm)
 pnpm install --frozen-lockfile     # installs deps (incl. the SDK patch); the prepare hook also builds dist/
@@ -120,7 +120,7 @@ aiduCAT start --profile hermes                 # background service; foreground:
 
 There are two ways to put Hermes in Feishu:
 
-- **Gateway style**: Hermes runs its own resident messaging gateway that connects to Feishu, keeps sessions and runs scheduled jobs; [aiduPOP](https://gitlab.com/monkey2jack/aiduPOP) is the Bubble-Wave card plugin inside that gateway.
+- **Gateway style**: Hermes runs its own resident messaging gateway that connects to Feishu, keeps sessions and runs scheduled jobs; [aiduPOP](https://github.com/aidumonkey/aiduPOP) is the Bubble-Wave card plugin inside that gateway.
 - **Bridge style**: aiduCAT connects to Feishu itself and starts the agent CLI once per turn (`claude` / `codex` / `hermes chat`); the agent only does the work.
 
 | | Gateway style (Hermes gateway + aiduPOP) | Bridge style (aiduCAT + Hermes) |
@@ -594,7 +594,7 @@ pnpm build
 ## Credits
 
 - **Upstream**: [zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge) (npm package `lark-channel-bridge` v0.7.1)
-- **Style inspiration**: [monkey2jack/aiduPOP](https://gitlab.com/monkey2jack/aiduPOP) — origin of the Bubble Wave design language
+- **Style inspiration**: [aidumonkey/aiduPOP](https://github.com/aidumonkey/aiduPOP) — origin of the Bubble Wave design language
 - **Customization**: aidu
 
 ---
