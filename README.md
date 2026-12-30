@@ -14,11 +14,11 @@
 >
 > 为 Claude Code / Codex CLI / Hermes Agent / DSH / OpenCode / pi 提供统一的飞书桥接：同一张卡片、同一套指令、同一套权限。
 
-[![Version](https://img.shields.io/badge/version-f0.6%2B%2B-blue.svg)](https://gitlab.com/monkey2jack/aiduCAT)
+[![Version](https://img.shields.io/badge/version-f0.6%2B%2B-blue.svg)](https://github.com/aidumonkey/aiduCAT)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-20.12%2B-brightgreen.svg)](https://nodejs.org/)
 [![Claude Code](https://img.shields.io/badge/agent-Claude%20Code%20%7C%20Codex%20%7C%20Hermes%20%7C%20pi-orange.svg)](https://docs.anthropic.com/en/docs/claude-code/quickstart)
-[![aiduCAT](https://img.shields.io/badge/aiduCAT-Claude--code_Agent_Texting-1f4e79.svg)](https://gitlab.com/monkey2jack/aiduCAT)
+[![aiduCAT](https://img.shields.io/badge/aiduCAT-Claude--code_Agent_Texting-1f4e79.svg)](https://github.com/aidumonkey/aiduCAT)
 
 **中文** | **[📖 English](./README.en.md)**
 
@@ -29,7 +29,7 @@
 
 ## aiduCAT 是什么？
 
-**<b style="color:#000000">ai</b><b style="color:#525252">du</b><b style="color:#1F4E79">CAT</b>·<b style="color:#000000">爱</b><b style="color:#525252">嘟</b><b style="color:#1F4E79">妙咪飞</b>**，全称 **Coding Agent Texting**（编程代理短信/消息化），是给 **Claude Code / Codex CLI / Hermes Agent / DSH(DeepSeek Harness) / OpenCode / pi** 装上的一只飞书猫（按 profile 六选一，f0.4+ 起支持 Hermes、f0.5++ 起支持 DSH、f0.6 起支持 OpenCode、f0.6+ 起支持 pi） —— 把本地编程 agent 的思考、工具调用和最终答案，实时装进一张仿 [aiduPOP](https://gitlab.com/monkey2jack/aiduPOP) 泡波样式的飞书流式卡片。
+**<b style="color:#000000">ai</b><b style="color:#525252">du</b><b style="color:#1F4E79">CAT</b>·<b style="color:#000000">爱</b><b style="color:#525252">嘟</b><b style="color:#1F4E79">妙咪飞</b>**，全称 **Coding Agent Texting**（编程代理短信/消息化），是给 **Claude Code / Codex CLI / Hermes Agent / DSH(DeepSeek Harness) / OpenCode / pi** 装上的一只飞书猫（按 profile 六选一，f0.4+ 起支持 Hermes、f0.5++ 起支持 DSH、f0.6 起支持 OpenCode、f0.6+ 起支持 pi） —— 把本地编程 agent 的思考、工具调用和最终答案，实时装进一张仿 [aiduPOP](https://github.com/aidumonkey/aiduPOP) 泡波样式的飞书流式卡片。
 
 aiduCAT 起源并致敬上游 [zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge)（npm 包 `lark-channel-bridge`），在 MIT 协议的代码基础之上，做了一套完整的**泡波化改造**：
 
@@ -51,7 +51,7 @@ aiduCAT 起源并致敬上游 [zarazhangrui/lark-coding-agent-bridge](https://gi
 前提：Node.js >= 20.12.0；本机已装好并能直接运行 [Claude Code](https://docs.anthropic.com/en/docs/claude-code/quickstart)（或 [Codex CLI](https://developers.openai.com/codex/cli)、[Hermes Agent](https://github.com/NousResearch/hermes-agent)，DSH 与 Hermes 的接法见下方「Hermes Agent 接入」与「DSH(DeepSeek Harness)接入」），模型网关已在其环境或 `~/.claude/settings.json` 里配好（如 `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_KEY`）。
 
 ```bash
-git clone https://gitlab.com/monkey2jack/aiduCAT.git
+git clone https://github.com/aidumonkey/aiduCAT.git
 cd aiduCAT
 corepack enable                    # 启用 pnpm（或 npm i -g pnpm@10；也可用 npx --yes pnpm@10 代替下面的 pnpm）
 pnpm install --frozen-lockfile     # 安装依赖（含 SDK 补丁），prepare 钩子会顺带 build 出 dist/
@@ -120,7 +120,7 @@ aiduCAT start --profile hermes                 # 后台服务；前台跑用 nod
 
 把 Hermes 接进飞书有两条路：
 
-- **网关式**：Hermes 自己常驻一个消息网关，连飞书、管会话、跑定时任务；[aiduPOP](https://gitlab.com/monkey2jack/aiduPOP) 是这个网关里的飞书泡波卡插件。
+- **网关式**：Hermes 自己常驻一个消息网关，连飞书、管会话、跑定时任务；[aiduPOP](https://github.com/aidumonkey/aiduPOP) 是这个网关里的飞书泡波卡插件。
 - **bridge 式**：aiduCAT 自己连飞书，每轮起一次 agent 命令行（`claude` / `codex` / `hermes chat`），agent 只管干活。
 
 | | 网关式（Hermes 网关 + aiduPOP） | bridge 式（aiduCAT + Hermes） |
@@ -599,7 +599,7 @@ pnpm build
 ## 致谢
 
 - **上游**：[zarazhangrui/lark-coding-agent-bridge](https://github.com/zarazhangrui/lark-coding-agent-bridge)（npm 包 `lark-channel-bridge` v0.7.1）
-- **样式灵感**：[monkey2jack/aiduPOP](https://gitlab.com/monkey2jack/aiduPOP) —— 泡波样式（Bubble Wave）设计语言起源
+- **样式灵感**：[aidumonkey/aiduPOP](https://github.com/aidumonkey/aiduPOP) —— 泡波样式（Bubble Wave）设计语言起源
 - **贡献者**：[@alone-lon](https://github.com/alone-lon) —— Windows 后台服务（[#7](https://gitee.com/monkey2jack/aiduCAT/pull/7)）、多 bot 自动上线与锁自愈（[#8](https://gitee.com/monkey2jack/aiduCAT/pull/8)）；[@iMissNan](https://github.com/iMissNan) —— 问题反馈（[#6](https://gitee.com/monkey2jack/aiduCAT/issues/6)）
 - **定制**：aidu
 
